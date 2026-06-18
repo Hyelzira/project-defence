@@ -312,7 +312,7 @@ export function FUGADashboard() {
           const waveFactorTemp = Math.sin(time / 2200 + 0.7) * 0.8 + Math.sin(time / 1100 + 0.3) * 0.4;
           
           // Create new data points with pronounced wave pattern
-          const newHeartRates = prev.heartRateData.map((val, index) => {
+          const newHeartRates = prev.heartRateData.map((_val, index) => {
             // Each point has its own phase offset for flowing effect
             const phaseOffset = index * 0.6;
             const individualWave = Math.sin(index * 0.7 + time / 1500 + phaseOffset) * 7;
@@ -332,7 +332,7 @@ export function FUGADashboard() {
             return Math.round(Math.max(50, Math.min(115, value)));
           });
           
-          const newTemperatures = prev.temperatureData.map((val, index) => {
+          const newTemperatures = prev.temperatureData.map((_val, index) => {
             const phaseOffset = index * 0.4;
             const individualWave = Math.sin(index * 0.4 + time / 2000 + phaseOffset) * 0.4;
             const slowWave = Math.sin(index * 0.2 + time / 3000) * 0.3;
