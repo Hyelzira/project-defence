@@ -27,12 +27,11 @@ function App() {
     }
     return <>{children}</>;
   }
-  //min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300
 
   return (
     <ThemeProvider>
       <Router>
-        <div className="">
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
           {/* Pass state here to toggle visibility/profile badge */}
           <Navbar isAuthenticated={isAuthenticated} />
 
