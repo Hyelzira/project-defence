@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTheme } from '../hooks/useTheme';
-import { Moon, Sun, Monitor, ShieldAlert, Clock, UserCheck, LayoutDashboard, History, HeartPulse, Calendar, Bed, Pill, FileSpreadsheet, Users, Settings as SettingsIcon } from 'lucide-react';
+import { Moon, Sun, ShieldAlert, Clock, UserCheck, LayoutDashboard, History, HeartPulse, Calendar, Bed, Pill, FileSpreadsheet, Users } from 'lucide-react';
 import universityLogo from '../assets/no bg logo.jpeg';
 
 interface NavbarProps {
