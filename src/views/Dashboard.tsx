@@ -1,31 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import type { FormEvent, ChangeEvent } from 'react';
 import { Line } from 'react-chartjs-2';
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler
+import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler
 } from 'chart.js';
 import type { ChartOptions, ChartData } from 'chart.js';
 import { Link } from 'react-router-dom';
-import { 
-  Activity, 
-  Heart, 
-  AlertTriangle, 
-  UserPlus, 
-  Calendar,
-  TrendingUp,
-  Droplets,
-  ArrowRight,
-  Zap,
-  Monitor,
-  Signal
+import {  Activity,  Heart,  AlertTriangle,  UserPlus,  Calendar, TrendingUp, Droplets, ArrowRight, Zap, Monitor, Signal
 } from 'lucide-react';
 
 // IMPORT YOUR BRAIN IMAGE FROM ASSETS FOLDER

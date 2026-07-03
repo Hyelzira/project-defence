@@ -15,7 +15,7 @@ import { Prescriptions } from './views/Prescriptions';
 import { StaffDirectory } from './views/StaffDirectory';
 import Triage from './views/Triage';
 import { Login } from './components/Login';
-import {AdminDashboard} from './components/AdminDashboard';
+import AdminDashboard from './components/AdminDashboard';
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);

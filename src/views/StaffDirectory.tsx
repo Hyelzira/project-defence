@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  Phone, Calendar, UserPlus, Edit, Trash2, X, 
-  Clock, User, Send, MessageSquare, Eye
+import {  Phone, Calendar, UserPlus, Edit, Trash2, X, Clock, User, Send, MessageSquare, Eye
 } from 'lucide-react';
 
 interface Staff {
@@ -22,11 +20,12 @@ interface Staff {
 
 export function StaffDirectory() {
   const [staff, setStaff] = useState<Staff[]>([
-    { id: 1, name: 'Dr. John Smith', role: 'Senior Physician', department: 'General Medicine', phone: '08012345678', email: 'john.smith@fuga.edu', shift: 'Day', status: 'active', joinDate: '2020-01-15', specialization: 'Internal Medicine', location: 'Wing A, Floor 2', emergencyContact: '08098765432' },
-    { id: 2, name: 'Dr. Sarah Johnson', role: 'Pediatrician', department: 'Pediatrics', phone: '08023456789', email: 'sarah.johnson@fuga.edu', shift: 'Day', status: 'active', joinDate: '2019-06-10', specialization: 'Child Health', location: 'Pediatric Ward', emergencyContact: '08087654321' },
-    { id: 3, name: 'Nurse Mary Williams', role: 'Head Nurse', department: 'Nursing', phone: '08034567890', email: 'mary.williams@fuga.edu', shift: 'Night', status: 'active', joinDate: '2018-03-20', specialization: 'Critical Care', location: 'ICU', emergencyContact: '08076543210' },
-    { id: 4, name: 'Dr. James Brown', role: 'Surgeon', department: 'Surgery', phone: '08045678901', email: 'james.brown@fuga.edu', shift: 'Day', status: 'off-duty', joinDate: '2021-08-05', specialization: 'Orthopedic Surgery', location: 'Surgical Wing', emergencyContact: '08065432109' },
-    { id: 5, name: 'Pharmacist David Lee', role: 'Clinical Pharmacist', department: 'Pharmacy', phone: '08056789012', email: 'david.lee@fuga.edu', shift: 'Rotating', status: 'active', joinDate: '2020-11-12', specialization: 'Clinical Pharmacy', location: 'Pharmacy', emergencyContact: '08054321098' },
+    { id: 1, name: 'Dr. John Smith', role: 'Senior Physician', department: 'General Medicine', phone: '08012345678', email: 'john.smith@gmail.com', shift: 'Day', status: 'off-duty', joinDate: '2020-01-15', specialization: 'Internal Medicine', location: 'Wing A, Floor 2', emergencyContact: '08098765432' },
+    { id: 2, name: 'Dr. Sarah Johnson', role: 'Pediatrician', department: 'Pediatrics', phone: '08023456789', email: 'sarah.johnson@gmail.com', shift: 'Day', status: 'active', joinDate: '2019-06-10', specialization: 'Child Health', location: 'Pediatric Ward', emergencyContact: '08087654321' },
+    { id: 3, name: 'Nurse Mary Williams', role: 'Head Nurse', department: 'Nursing', phone: '08034567890', email: 'marywilliams@gmail.com', shift: 'Night', status: 'active', joinDate: '2018-03-20', specialization: 'Critical Care', location: 'ICU', emergencyContact: '08076543210' },
+    { id: 4, name: 'Dr. James Brown', role: 'Surgeon', department: 'Surgery', phone: '08045678901', email: 'james1brown@gmail.com', shift: 'Rotating', status: 'active', joinDate: '2021-08-05', specialization: 'Orthopedic Surgery', location: 'Surgical Wing', emergencyContact: '08065432109' },
+    { id: 5, name: 'Pharmacist David Lee', role: 'Clinical Pharmacist', department: 'Pharmacy', phone: '08056789012', email: 'davidlee@gmail.com', shift: 'Rotating', status: 'active', joinDate: '2020-11-12', specialization: 'Clinical Pharmacy', location: 'Pharmacy', emergencyContact: '08054321098' },
+    { id: 6, name: 'Surgeon Ambruce Emily', role: 'Nuerosurgeon', department: 'Surgery', phone: '08026429018', email: 'ambruceemily21@gmail.com', shift: 'Day', status: 'active', joinDate: '2020-11-12', specialization: 'Neurosurgery', location: 'Surgical Wing', emergencyContact: '08153330011' },
   ]);
 
   const [searchTerm, setSearchTerm] = useState('');
