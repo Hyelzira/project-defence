@@ -8,7 +8,6 @@ import { Link } from 'react-router-dom';
 import {  Activity,  Heart,  AlertTriangle,  UserPlus,  Calendar, TrendingUp, Droplets, ArrowRight, Zap, Monitor, Signal
 } from 'lucide-react';
 
-// IMPORT YOUR BRAIN IMAGE FROM ASSETS FOLDER
 import brainImage from '../assets/brain.png';
 
 ChartJS.register(

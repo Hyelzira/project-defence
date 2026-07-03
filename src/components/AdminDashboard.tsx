@@ -1,22 +1,5 @@
 import { useState } from 'react';
-import {
-  LayoutDashboard,
-  Calendar,
-  HeartPulse,
-  History,
-  Activity,
-  LogOut,
-  Menu,
-  X,
-  Settings,
-  Search,
-  Plus,
-  TrendingUp,
-  Sliders,
-  Layers,
-  FileCheck2,
-  ShieldCheck,
-  Filter
+import { LayoutDashboard, Calendar, HeartPulse, History, Activity, LogOut, Menu, X, Settings, Search, Plus, TrendingUp, Sliders, Layers, FileCheck2, ShieldCheck, Filter
 } from 'lucide-react';
 
 interface Appointment {
