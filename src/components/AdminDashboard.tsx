@@ -43,6 +43,20 @@ export default function AdminDashboard() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTriage, setSelectedTriage] = useState<TriageCase | null>(null);
+  const [isTerminateModalOpen, setIsTerminateModalOpen] = useState(false);
+
+  // Handle terminate session - redirect to live dashboard
+  const handleTerminateSession = () => {
+    // Close any open modals
+    setIsTerminateModalOpen(false);
+    setSidebarOpen(false);
+    
+    // Redirect to live dashboard (replace with your actual dashboard URL)
+    window.location.href = '/dashboard'; // or your live dashboard route
+    
+    // If you're using React Router, use:
+    // navigate('/dashboard');
+  };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex font-sans antialiased selection:bg-cyan-500/30">
@@ -56,25 +70,25 @@ export default function AdminDashboard() {
       `}>
         <div className="h-16 flex items-center justify-between px-4 border-b border-slate-800/60">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="p-2 bg-cyan-950 border border-cyan-800/50 rounded-lg text-cyan-400">
+            <div className="p-2 bg-cyan-950 border border-cyan-800/50 rounded-lg text-cyan-400 flex-shrink-0">
               <Activity size={18} />
             </div>
             {!sidebarCollapsed && (
-              <div className="flex flex-col">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-200">Terminal</span>
-                <span className="text-[10px] text-slate-500 font-semibold tracking-tight">System Administrator</span>
+              <div className="flex flex-col min-w-0">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-200 truncate">Terminal</span>
+                <span className="text-[10px] text-slate-500 font-semibold tracking-tight truncate">System Administrator</span>
               </div>
             )}
           </div>
           <button 
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            className="hidden lg:block text-slate-500 hover:text-slate-300 p-1"
+            className="hidden lg:block text-slate-500 hover:text-slate-300 p-1 flex-shrink-0"
           >
             <Sliders size={14} />
           </button>
           <button 
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden text-slate-400 p-1"
+            className="lg:hidden text-slate-400 p-1 flex-shrink-0"
           >
             <X size={18} />
           </button>
@@ -97,23 +111,26 @@ export default function AdminDashboard() {
                   isSelected 
                     ? 'bg-slate-950 border border-slate-800 text-cyan-400 shadow-sm' 
                     : 'text-slate-400 hover:bg-slate-800/40 hover:text-slate-200'
-                }`}
+                } ${sidebarCollapsed && !sidebarOpen ? 'justify-center' : ''}`}
               >
-                <Icon size={15} className={isSelected ? 'text-cyan-400' : 'text-slate-500'} />
-                {(!sidebarCollapsed || sidebarOpen) && <span>{item.label}</span>}
+                <Icon size={15} className={`${isSelected ? 'text-cyan-400' : 'text-slate-500'} flex-shrink-0`} />
+                {(!sidebarCollapsed || sidebarOpen) && <span className="truncate">{item.label}</span>}
               </button>
             );
           })}
         </nav>
 
         <div className="absolute bottom-4 left-0 w-full px-3 space-y-1">
-          <button className="w-full flex items-center gap-3 px-3 py-2.5 text-xs text-slate-400 hover:bg-slate-800/40 rounded">
-            <Settings size={15} />
-            {(!sidebarCollapsed || sidebarOpen) && <span>System Config</span>}
+          <button className={`w-full flex items-center gap-3 px-3 py-2.5 text-xs text-slate-400 hover:bg-slate-800/40 rounded ${sidebarCollapsed && !sidebarOpen ? 'justify-center' : ''}`}>
+            <Settings size={15} className="flex-shrink-0" />
+            {(!sidebarCollapsed || sidebarOpen) && <span className="truncate">System Config</span>}
           </button>
-          <button className="w-full flex items-center gap-3 px-3 py-2.5 text-xs text-rose-400 hover:bg-rose-950/20 rounded">
-            <LogOut size={15} />
-            {(!sidebarCollapsed || sidebarOpen) && <span>Terminate Session</span>}
+          <button 
+            onClick={() => setIsTerminateModalOpen(true)}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 text-xs text-rose-400 hover:bg-rose-950/20 rounded transition-colors ${sidebarCollapsed && !sidebarOpen ? 'justify-center' : ''}`}
+          >
+            <LogOut size={15} className="flex-shrink-0" />
+            {(!sidebarCollapsed || sidebarOpen) && <span className="truncate">Terminate Session</span>}
           </button>
         </div>
       </aside>
@@ -123,33 +140,34 @@ export default function AdminDashboard() {
         
         {/* RESPONSIVE HEADER BAR */}
         <header className="h-16 border-b border-slate-900 bg-slate-950 flex items-center justify-between px-4 lg:px-8">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 min-w-0">
             <button 
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 bg-slate-900 border border-slate-800 rounded text-slate-300 hover:bg-slate-800"
+              className="lg:hidden p-2 bg-slate-900 border border-slate-800 rounded text-slate-300 hover:bg-slate-800 flex-shrink-0"
             >
               <Menu size={16} />
             </button>
-            <div>
-              <h2 className="text-sm font-bold text-slate-200 uppercase tracking-wider">Clinical Telemetry Desk</h2>
-              <p className="text-[11px] text-slate-500 font-medium">Real-time status monitor Node</p>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-slate-200 uppercase tracking-wider truncate">Clinical Telemetry Desk</h2>
+              <p className="text-[11px] text-slate-500 font-medium truncate">Real-time status monitor Node</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-shrink-0">
             <div className="relative hidden sm:block">
               <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
               <input 
                 type="text" 
                 placeholder="Search patient, records ID..." 
-                className="bg-slate-900 border border-slate-800 rounded px-3 py-1.5 pl-9 text-xs focus:outline-none focus:border-cyan-500 text-slate-300 w-56"
+                className="bg-slate-900 border border-slate-800 rounded px-3 py-1.5 pl-9 text-xs focus:outline-none focus:border-cyan-500 text-slate-300 w-48 lg:w-56"
               />
             </div>
             <button 
               onClick={() => setIsModalOpen(true)}
-              className="bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs px-3 py-2 rounded flex items-center gap-1.5 transition-colors shadow-sm"
+              className="bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs px-3 py-2 rounded flex items-center gap-1.5 transition-colors shadow-sm whitespace-nowrap"
             >
-              <Plus size={14} /> Schedule Patient
+              <Plus size={14} /> <span className="hidden xs:inline">Schedule Patient</span>
+              <span className="xs:hidden">Add</span>
             </button>
           </div>
         </header>
@@ -188,7 +206,7 @@ export default function AdminDashboard() {
                     </h3>
                     <p className="text-[11px] text-slate-500">Live ingestion index comparing current triage against baseline thresholds</p>
                   </div>
-                  <div className="flex items-center gap-3 text-[10px] font-semibold text-slate-400 bg-slate-950 p-1.5 rounded border border-slate-800">
+                  <div className="flex items-center gap-3 text-[10px] font-semibold text-slate-400 bg-slate-950 p-1.5 rounded border border-slate-800 flex-wrap">
                     <span className="flex items-center gap-1"><span className="w-2 h-0.5 bg-cyan-400 inline-block" /> Current Load</span>
                     <span className="flex items-center gap-1"><span className="w-2 h-0.5 bg-slate-700 inline-block" /> Capacity Limits</span>
                   </div>
@@ -235,9 +253,9 @@ export default function AdminDashboard() {
                       <div key={apt.id} className="p-3 bg-slate-950 rounded border border-slate-800/40 flex justify-between items-center">
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-slate-200 truncate">{apt.patientName}</p>
-                          <p className="text-[10px] text-slate-500 font-mono mt-0.5">{apt.id} • {apt.doctor}</p>
+                          <p className="text-[10px] text-slate-500 font-mono mt-0.5 truncate">{apt.id} • {apt.doctor}</p>
                         </div>
-                        <div className="text-right flex flex-col items-end">
+                        <div className="text-right flex flex-col items-end flex-shrink-0 ml-2">
                           <span className="text-[11px] font-semibold text-cyan-400 bg-cyan-950/30 border border-cyan-900/40 px-1.5 py-0.5 rounded">{apt.time}</span>
                           <span className="text-[9px] text-slate-500 uppercase font-bold tracking-wider mt-1">{apt.department}</span>
                         </div>
@@ -250,7 +268,7 @@ export default function AdminDashboard() {
                 <div className="bg-slate-900 border border-slate-800/80 rounded-xl p-4 space-y-3">
                   <div className="flex justify-between items-center pb-2 border-b border-slate-800/60">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Triage Intake Line</span>
-                    <Filter size={12} className="text-slate-500" />
+                    <Filter size={12} className="text-slate-500 flex-shrink-0" />
                   </div>
                   <div className="space-y-2">
                     {MOCK_TRIAGE.map((trg) => (
@@ -259,18 +277,18 @@ export default function AdminDashboard() {
                         onClick={() => setSelectedTriage(trg)}
                         className="p-3 bg-slate-950 rounded border border-slate-800/40 hover:border-slate-700/80 transition-all cursor-pointer flex justify-between items-center"
                       >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="text-xs font-bold text-slate-200">{trg.patientName}</p>
-                            <span className={`text-[9px] font-bold uppercase px-1.5 rounded ${
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="text-xs font-bold text-slate-200 truncate">{trg.patientName}</p>
+                            <span className={`text-[9px] font-bold uppercase px-1.5 rounded flex-shrink-0 ${
                               trg.priority === 'emergency' ? 'bg-rose-950/50 text-rose-400 border border-rose-900/50' : 'bg-amber-950/50 text-amber-400 border border-amber-900/50'
                             }`}>
                               {trg.priority}
                             </span>
                           </div>
-                          <p className="text-[10px] text-slate-500 font-medium mt-1">Symptoms: {trg.symptoms.join(', ')}</p>
+                          <p className="text-[10px] text-slate-500 font-medium mt-1 truncate">Symptoms: {trg.symptoms.join(', ')}</p>
                         </div>
-                        <span className="text-[10px] text-slate-400 font-mono bg-slate-900 px-2 py-1 rounded border border-slate-800">Vitals Check</span>
+                        <span className="text-[10px] text-slate-400 font-mono bg-slate-900 px-2 py-1 rounded border border-slate-800 flex-shrink-0 ml-2">Vitals Check</span>
                       </div>
                     ))}
                   </div>
@@ -300,14 +318,14 @@ export default function AdminDashboard() {
               <h3 className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
                 <ShieldCheck size={14} className="text-cyan-400" /> Initialize Patient Manifest
               </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-200"><X size={16} /></button>
+              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-200 flex-shrink-0"><X size={16} /></button>
             </div>
             <div className="space-y-3 text-xs">
               <div>
                 <label className="block text-slate-400 font-medium mb-1">Patient Name</label>
                 <input type="text" placeholder="Full name input" className="w-full bg-slate-950 border border-slate-800 rounded p-2 text-slate-300 focus:outline-none focus:border-cyan-500" />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-400 font-medium mb-1">Appointment Time</label>
                   <input type="time" className="w-full bg-slate-950 border border-slate-800 rounded p-2 text-slate-300 focus:outline-none focus:border-cyan-500" />
@@ -322,7 +340,7 @@ export default function AdminDashboard() {
                 </div>
               </div>
             </div>
-            <div className="pt-2 flex justify-end gap-2 text-xs">
+            <div className="pt-2 flex flex-col sm:flex-row justify-end gap-2 text-xs">
               <button onClick={() => setIsModalOpen(false)} className="px-3 py-2 border border-slate-800 text-slate-400 hover:text-slate-200 rounded">Cancel</button>
               <button onClick={() => setIsModalOpen(false)} className="px-4 py-2 bg-cyan-600 text-white font-semibold rounded hover:bg-cyan-500">Commit Record</button>
             </div>
@@ -336,11 +354,11 @@ export default function AdminDashboard() {
           <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm" onClick={() => setSelectedTriage(null)} />
           <div className="relative bg-slate-900 border border-slate-800 w-full max-w-md rounded-xl p-5 shadow-2xl space-y-4">
             <div className="flex justify-between items-center pb-2 border-b border-slate-800">
-              <div>
-                <h3 className="text-xs font-bold text-slate-200 uppercase tracking-wider">{selectedTriage.patientName}</h3>
-                <p className="text-[10px] text-slate-500 font-mono mt-0.5">ID: {selectedTriage.patientId} • Intake time: {selectedTriage.timestamp}</p>
+              <div className="min-w-0">
+                <h3 className="text-xs font-bold text-slate-200 uppercase tracking-wider truncate">{selectedTriage.patientName}</h3>
+                <p className="text-[10px] text-slate-500 font-mono mt-0.5 truncate">ID: {selectedTriage.patientId} • Intake time: {selectedTriage.timestamp}</p>
               </div>
-              <button onClick={() => setSelectedTriage(null)} className="text-slate-400 hover:text-slate-200"><X size={16} /></button>
+              <button onClick={() => setSelectedTriage(null)} className="text-slate-400 hover:text-slate-200 flex-shrink-0"><X size={16} /></button>
             </div>
             <div className="space-y-3 text-xs">
               <div className="bg-slate-950 p-3 rounded border border-slate-800 space-y-2">
@@ -355,6 +373,45 @@ export default function AdminDashboard() {
             </div>
             <div className="flex justify-end gap-2 text-xs">
               <button onClick={() => setSelectedTriage(null)} className="w-full py-2 bg-slate-800 hover:bg-slate-700 font-semibold text-slate-200 rounded">Close Summary</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: TERMINATE SESSION CONFIRMATION */}
+      {isTerminateModalOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm" onClick={() => setIsTerminateModalOpen(false)} />
+          <div className="relative bg-slate-900 border border-slate-800 w-full max-w-md rounded-xl p-6 shadow-2xl space-y-4">
+            <div className="flex justify-between items-center pb-2 border-b border-slate-800">
+              <h3 className="text-xs font-bold text-rose-400 uppercase tracking-wider flex items-center gap-2">
+                <LogOut size={14} /> Terminate Session
+              </h3>
+              <button onClick={() => setIsTerminateModalOpen(false)} className="text-slate-400 hover:text-slate-200 flex-shrink-0"><X size={16} /></button>
+            </div>
+            
+            <div className="space-y-3 text-xs">
+              <p className="text-slate-300">
+                Are you sure you want to terminate this session? You will be redirected to the live dashboard.
+              </p>
+              <div className="bg-rose-950/20 border border-rose-900/50 rounded p-3">
+                <p className="text-rose-400 font-medium">⚠️ Warning: All unsaved data will be lost.</p>
+              </div>
+            </div>
+            
+            <div className="pt-2 flex flex-col sm:flex-row justify-end gap-2 text-xs">
+              <button 
+                onClick={() => setIsTerminateModalOpen(false)} 
+                className="px-3 py-2 border border-slate-800 text-slate-400 hover:text-slate-200 rounded"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={handleTerminateSession} 
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold rounded transition-colors"
+              >
+                Confirm Terminate
+              </button>
             </div>
           </div>
         </div>
