@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTheme } from '../hooks/useTheme';
-import { Moon, Sun, ShieldAlert, Clock, UserCheck, LayoutDashboard, History, HeartPulse, Calendar, Bed, Pill, FileSpreadsheet, Users } from 'lucide-react';
+import { Moon, Sun, Clock, UserCheck, LayoutDashboard, History, HeartPulse, Calendar, Bed, Pill, FileSpreadsheet, Users } from 'lucide-react';
 import universityLogo from '../assets/no bg logo.jpeg';
 
 interface NavbarProps {
@@ -61,9 +61,7 @@ export function Navbar({ isAuthenticated }: NavbarProps) {
       { path: '/prescriptions', name: 'Prescriptions', icon: FileSpreadsheet },
       { path: '/staff', name: 'Staff', icon: Users },
     ],
-    admin: [
-      { path: '/admin', name: 'Admin Portal', icon: ShieldAlert },
-    ],
+    // ADMIN PORTAL REMOVED FROM NAVIGATION - Only accessible via admin login
   };
 
   return (
@@ -196,22 +194,7 @@ export function Navbar({ isAuthenticated }: NavbarProps) {
                 </Link>
               );
             })}
-            <div className="h-4 w-px bg-slate-800 mx-2" />
-            {navItems.admin.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`flex items-center px-3 py-1.5 rounded transition font-medium ${
-                    location.pathname === item.path ? 'bg-purple-950/40 text-purple-400 font-semibold border border-purple-900/30' : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <Icon size={13} className="mr-2" />
-                  {item.name}
-                </Link>
-              );
-            })}
+            {/* ADMIN PORTAL REMOVED FROM DESKTOP NAVBAR */}
           </div>
         )}
       </div>
@@ -248,6 +231,7 @@ export function Navbar({ isAuthenticated }: NavbarProps) {
                 </div>
               </div>
             ))}
+            {/* ADMIN PORTAL REMOVED FROM MOBILE MENU */}
           </div>
         </div>
       </div>

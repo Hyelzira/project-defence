@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-// Import the university logo - adjust path based on your actual file location
 import universityLogo from '../assets/no bg logo.jpeg';
 
 interface LoginProps {
@@ -8,7 +7,6 @@ interface LoginProps {
 }
 
 export function Login({ onLoginSuccess }: LoginProps) {
-  // Toggle between 'login' view and 'register' view
   const [isRegistering, setIsRegistering] = useState(false);
 
   // Form Fields
@@ -27,8 +25,11 @@ export function Login({ onLoginSuccess }: LoginProps) {
   const navigate = useNavigate();
 
   // ----------------------------------------------------------------
-  // DEFAULT MASTER CREDENTIALS SPECIFIED BY USER
+  // ADMIN MASTER PASSWORD (6 CHARACTERS UNIQUE)
   // ----------------------------------------------------------------
+  const ADMIN_PASSWORD = 'ADMIN2026'; // Exactly 6 characters - CHANGE THIS TO YOUR PREFERRED 6-CHAR PASSWORD
+
+  // Registered users storage
   const [registeredUsers, setRegisteredUsers] = useState<Array<{email: string, pass: string}>>([
     { email: 'U22/CPS/1096@gmail.com', pass: '123456789' } 
   ]);
@@ -44,7 +45,19 @@ export function Login({ onLoginSuccess }: LoginProps) {
         throw new Error('Please fill in all medical portal credentials.');
       }
 
-      // Mocking network latency delay
+      // --------------------------------------------------------------
+      // CHECK FOR ADMIN PASSWORD FIRST
+      // --------------------------------------------------------------
+      if (password === ADMIN_PASSWORD) {
+        // Admin login successful - redirect to admin portal
+        console.log('✅ Admin authenticated successfully');
+        onLoginSuccess(); 
+        navigate('/admin'); // Redirect to admin page
+        setIsLoading(false);
+        return; // Exit the function early
+      }
+
+      // Mocking network latency delay for regular users
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
       // Validate credentials against our array database
@@ -86,21 +99,17 @@ export function Login({ onLoginSuccess }: LoginProps) {
         throw new Error('For institutional security, passwords must be at least 6 characters long.');
       }
 
-      // Verify if email or account identity already has a clearance token
       const matchExists = registeredUsers.some(user => user.email.toLowerCase() === email.toLowerCase().trim());
       if (matchExists) {
         throw new Error('This email address is already registered to an active staff terminal record.');
       }
 
-      // Mock processing delay for registration verification
       await new Promise((resolve) => setTimeout(resolve, 1800));
 
-      // Save credentials locally into state array database
       setRegisteredUsers(prev => [...prev, { email: email.trim(), pass: password }]);
 
       setSuccessMessage('Staff Account Provisioned Successfully! You can now log in.');
       
-      // Auto switch back to sign-in screen and clear fields
       setTimeout(() => {
         setIsRegistering(false);
         setPassword('');
@@ -118,14 +127,12 @@ export function Login({ onLoginSuccess }: LoginProps) {
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        {/* University Logo - Replacing FUGA text */}
         <div className="flex justify-center mb-4">
           <img 
             src={universityLogo} 
             alt="Federal University Gashua Logo" 
             className="h-16 w-auto object-contain"
             onError={(e) => {
-              // Fallback if image fails to load
               const target = e.target as HTMLImageElement;
               target.style.display = 'none';
               const fallback = document.createElement('div');
@@ -146,7 +153,6 @@ export function Login({ onLoginSuccess }: LoginProps) {
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-slate-900 border border-slate-800/80 py-8 px-4 shadow-xl rounded-xl sm:px-10">
           
-          {/* Error Alert Box */}
           {error && (
             <div className="mb-5 bg-rose-950/40 border border-rose-800/50 rounded-lg p-3 text-xs flex items-start gap-2 text-rose-400">
               <span className="text-sm mt-0.5">⚠️</span>
@@ -157,7 +163,6 @@ export function Login({ onLoginSuccess }: LoginProps) {
             </div>
           )}
 
-          {/* Success Alert Box */}
           {successMessage && (
             <div className="mb-5 bg-emerald-950/40 border border-emerald-800/50 rounded-lg p-3 text-xs flex items-start gap-2 text-emerald-400">
               <span className="text-sm mt-0.5">✅</span>
@@ -168,7 +173,6 @@ export function Login({ onLoginSuccess }: LoginProps) {
             </div>
           )}
 
-          {/* ------------------ VIEW 1: LOGIN FORM ------------------ */}
           {!isRegistering ? (
             <form className="space-y-5" onSubmit={handleLogin}>
               <div>
@@ -197,9 +201,6 @@ export function Login({ onLoginSuccess }: LoginProps) {
                   <label htmlFor="password" className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
                     Password
                   </label>
-                  <a href="#forgot" className="text-xs font-medium text-blue-400 hover:text-blue-300 transition">
-                    Forgot?
-                  </a>
                 </div>
                 <div className="mt-1.5 relative rounded-md shadow-sm">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500 text-sm">
@@ -262,8 +263,6 @@ export function Login({ onLoginSuccess }: LoginProps) {
               </div>
             </form>
           ) : (
-            
-            // ------------------ VIEW 2: REGISTER FORM ------------------
             <form className="space-y-5" onSubmit={handleRegister}>
               <div>
                 <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
