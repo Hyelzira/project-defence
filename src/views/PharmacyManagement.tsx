@@ -1,18 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  Plus, 
-  ArrowLeft, 
-  Search, 
-  Filter, 
-  Package, 
-  AlertTriangle, 
-  Calendar, 
-  DollarSign,
-  Edit,
-  X,
-  TrendingDown,
-  Clock
+import { Plus,  ArrowLeft, Search, Filter, Package,   AlertTriangle,   Calendar,   DollarSign,  Edit,  X,  TrendingDown,  Clock
 } from 'lucide-react';
 
 interface Drug {
@@ -40,6 +28,7 @@ export function PharmacyManagement() {
     { id: 9, name: 'Amlodipine 5mg', category: 'Antihypertensives', stock: 180, unit: 'tablets', price: 20, expiryDate: '2028-06-30', reorderLevel: 50, manufacturer: 'Pfizer' },
     { id: 10, name: 'Warfarin 5mg', category: 'Anticoagulants', stock: 100, unit: 'tablets', price: 4000, expiryDate: '2028-09-30', reorderLevel: 30, manufacturer: 'Bayer' },
     { id: 11, name: 'Oseltamivir 75mg', category: 'Antivirals', stock: 150, unit: 'tablets', price: 800, expiryDate: '2028-12-31', reorderLevel: 50, manufacturer: 'Roche' },
+    { id: 12, name: 'ORS Sachet', category: 'Rehydration', stock: 280, unit: 'sachets', price: 100, expiryDate: '2028-03-31', reorderLevel: 400, manufacturer: 'Roche' },
   ]);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -183,19 +172,19 @@ export function PharmacyManagement() {
             return (
               <div 
                 key={idx}
-                className="relative group overflow-hidden bg-slate-900/60 backdrop-blur-sm rounded-2xl border border-slate-800 p-6 hover:border-slate-700 transition-all duration-300 hover:scale-[1.02]"
+                className="relative group overflow-hidden bg-slate-900/60 backdrop-blur-sm rounded-xl border border-slate-800 p-4 hover:border-slate-700 transition-all duration-300 hover:scale-[1.02]"
                 style={{ boxShadow: `0 0 20px ${stat.bgGlow}` }}
               >
                 <div className={`absolute inset-0 bg-gradient-to-br ${stat.color} opacity-0 group-hover:opacity-5 transition-opacity duration-300`} />
                 <div className="relative flex items-center justify-between">
                   <div>
                     <p className="text-sm text-slate-400 font-medium">{stat.title}</p>
-                    <p className="text-3xl md:text-4xl font-bold text-white mt-1 tracking-tight">
+                    <p className="text-2xl md:text-3xl font-bold text-white mt-1 tracking-tight">
                       {stat.value}
                     </p>
                   </div>
                   <div className={`p-3 rounded-xl bg-gradient-to-br ${stat.color} bg-opacity-10`}>
-                    <Icon className="w-6 h-6 text-white" />
+                    <Icon className="w-4 h-4 text-white" />
                   </div>
                 </div>
                 <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-current to-transparent opacity-0 group-hover:opacity-30 transition-opacity duration-300" />
@@ -238,7 +227,7 @@ export function PharmacyManagement() {
             <div className="flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
               <div className="flex-1">
-                <h3 className="font-semibold text-amber-400 mb-2">⚠️ Low Stock Alert</h3>
+                <h3 className="font-semibold text-amber-400 mb-2"> Low Stock Alert</h3>
                 <div className="flex flex-wrap gap-2">
                   {lowStockDrugs.map(drug => (
                     <span key={drug.id} className="bg-amber-500/10 text-amber-300 px-3 py-1.5 rounded-xl text-sm font-mono">
@@ -252,7 +241,7 @@ export function PharmacyManagement() {
         )}
 
         {/* Drugs Table - Responsive with horizontal scroll on mobile */}
-        <div className="bg-slate-900/60 backdrop-blur-sm rounded-2xl border border-slate-800 overflow-hidden">
+        <div className="bg-slate-900/60 backdrop-blur-sm rounded-xl border border-slate-800 overflow-hidden">
           {/* Desktop Table View - Horizontal scroll on small screens */}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[800px]">
