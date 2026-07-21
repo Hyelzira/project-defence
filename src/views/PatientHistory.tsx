@@ -25,7 +25,9 @@ import {
   Stethoscope,
   Ambulance,
   Calendar as CalendarIcon,
-  MessageSquare
+  MessageSquare,
+  Shield,
+  Wind
 } from 'lucide-react';
 
 // Import the global setter from BedManagement
@@ -53,7 +55,23 @@ interface HealthRecord {
   contactNumber?: string;
   diagnosis?: string;
   admissionDate?: string;
+  priority?: 'emergency' | 'urgent' | 'standard' | 'low';
+  symptoms?: string[];
+  oxygenSaturation?: number;
+  respiratoryRate?: number;
 }
+
+// Global state for triage data sync
+let globalTriageData: HealthRecord[] = [];
+let globalSetTriageData: ((data: HealthRecord[]) => void) | null = null;
+
+// Export function to update triage data from admin.tsx
+export const updateTriageHistory = (newRecords: HealthRecord[]) => {
+  globalTriageData = newRecords;
+  if (globalSetTriageData) {
+    globalSetTriageData(newRecords);
+  }
+};
 
 // Sample mock data - includes patients from bed management
 const MOCK_DATA: HealthRecord[] = [
@@ -154,6 +172,41 @@ const MOCK_DATA: HealthRecord[] = [
   },
 ];
 
+// Convert TriageCase to HealthRecord format
+const convertTriageToHealthRecord = (triageCase: any): HealthRecord => {
+  // Parse blood pressure from string like "150/95"
+  let systolic: number | undefined;
+  let diastolic: number | undefined;
+  if (triageCase.vitals?.bloodPressure) {
+    const parts = triageCase.vitals.bloodPressure.split('/');
+    if (parts.length === 2) {
+      systolic = parseInt(parts[0]);
+      diastolic = parseInt(parts[1]);
+    }
+  }
+
+  return {
+    id: triageCase.id,
+    patientId: triageCase.patientId,
+    patientName: triageCase.patientName,
+    heartRate: triageCase.vitals?.heartRate || 0,
+    temperature: triageCase.vitals?.temperature || 0,
+    bloodPressureSystolic: systolic,
+    bloodPressureDiastolic: diastolic,
+    condition: triageCase.symptoms?.join(', ') || 'Under Assessment',
+    natureOfEmergency: triageCase.symptoms?.join(', ') || '',
+    doctorNeeded: triageCase.doctorNeeded || '',
+    department: triageCase.department || 'Emergency',
+    notes: triageCase.notes || '',
+    timestamp: new Date().toISOString(),
+    status: triageCase.status === 'discharged' ? 'discharged' : 'active',
+    priority: triageCase.priority,
+    symptoms: triageCase.symptoms,
+    oxygenSaturation: triageCase.vitals?.oxygenSaturation,
+    respiratoryRate: triageCase.vitals?.respiratoryRate
+  };
+};
+
 export function PatientHistory() {
   const [records, setRecords] = useState<HealthRecord[]>([]);
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -187,13 +240,46 @@ export function PatientHistory() {
     setGlobalHistorySetter(setRecords);
   }, []);
 
+  // Register the triage data setter
+  useEffect(() => {
+    globalSetTriageData = setRecords;
+    return () => {
+      globalSetTriageData = null;
+    };
+  }, []);
+
   // Simulate API loading with mock data
   useEffect(() => {
     const timer = setTimeout(() => {
-      setRecords(MOCK_DATA);
+      // Check if we have global triage data from admin.tsx
+      if (globalTriageData.length > 0) {
+        setRecords([...globalTriageData, ...MOCK_DATA]);
+      } else {
+        setRecords(MOCK_DATA);
+      }
       setLoading(false);
     }, 1000);
     return () => clearTimeout(timer);
+  }, []);
+
+  // Listen for triage updates from admin.tsx
+  useEffect(() => {
+    const handleTriageUpdate = (event: CustomEvent) => {
+      const newTriageRecords = event.detail;
+      if (newTriageRecords && Array.isArray(newTriageRecords)) {
+        const convertedRecords = newTriageRecords.map(convertTriageToHealthRecord);
+        const updatedRecords = [...convertedRecords, ...MOCK_DATA];
+        setRecords(updatedRecords);
+        globalTriageData = updatedRecords;
+      }
+    };
+
+    // Add event listener for triage updates
+    window.addEventListener('triageUpdate' as any, handleTriageUpdate);
+    
+    return () => {
+      window.removeEventListener('triageUpdate' as any, handleTriageUpdate);
+    };
   }, []);
 
   const handleSearchChange = (e: ChangeEvent<HTMLInputElement>): void => {
@@ -270,7 +356,10 @@ export function PatientHistory() {
       status: 'active'
     };
     
-    setRecords([record, ...records]);
+    const updatedRecords = [record, ...records];
+    setRecords(updatedRecords);
+    globalTriageData = updatedRecords;
+    
     setShowAddModal(false);
     setNewRecord({
       patientName: '',
@@ -299,6 +388,22 @@ export function PatientHistory() {
     if (status === 'active') return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
     if (isCritical) return 'bg-rose-500/10 text-rose-400 border-rose-500/20';
     return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+  };
+
+  // Get priority badge
+  const getPriorityBadge = (priority?: 'emergency' | 'urgent' | 'standard' | 'low') => {
+    if (!priority) return null;
+    const styles = {
+      emergency: 'bg-rose-950/60 text-rose-400 border border-rose-900/50',
+      urgent: 'bg-amber-950/60 text-amber-400 border border-amber-900/50',
+      standard: 'bg-green-950/60 text-green-400 border border-green-900/50',
+      low: 'bg-blue-950/60 text-blue-400 border border-blue-900/50'
+    };
+    return (
+      <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${styles[priority]}`}>
+        {priority}
+      </span>
+    );
   };
 
   const statsCards = [
@@ -466,8 +571,8 @@ export function PatientHistory() {
                       <th className="p-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Patient</th>
                       <th className="p-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Vitals</th>
                       <th className="p-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Diagnosis/Emergency</th>
-                      <th className="p-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Doctor</th>
-                      <th className="p-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Department/Bed</th>
+                      <th className="p-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Priority</th>
+                      <th className="p-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Department</th>
                       <th className="p-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Status</th>
                       <th className="p-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Actions</th>
                     </tr>
@@ -488,8 +593,13 @@ export function PatientHistory() {
                                 <span className="font-semibold text-slate-200">{row.patientName}</span>
                               </div>
                               <div className="text-xs text-slate-500 font-mono mt-0.5">{row.patientId}</div>
+                              {row.symptoms && row.symptoms.length > 0 && (
+                                <div className="text-[10px] text-slate-500 mt-0.5 truncate max-w-[150px]">
+                                  {row.symptoms.join(', ')}
+                                </div>
+                              )}
                             </div>
-                           </td>
+                          </td>
                           <td className="p-4">
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
@@ -514,8 +624,16 @@ export function PatientHistory() {
                                   </span>
                                 </div>
                               )}
+                              {row.oxygenSaturation && (
+                                <div className="flex items-center gap-2">
+                                  <Shield size={12} className="text-slate-500" />
+                                  <span className="text-xs font-mono text-slate-400">
+                                    SpO₂: {row.oxygenSaturation}%
+                                  </span>
+                                </div>
+                              )}
                             </div>
-                           </td>
+                          </td>
                           <td className="p-4">
                             <div className="space-y-1">
                               <div className="flex items-center gap-1.5">
@@ -536,22 +654,21 @@ export function PatientHistory() {
                                 </div>
                               )}
                             </div>
-                           </td>
+                          </td>
                           <td className="p-4">
-                            <div className="flex items-center gap-1.5">
-                              <Stethoscope size={12} className="text-slate-500" />
-                              <span className="text-sm text-slate-300">{row.doctor || '—'}</span>
-                            </div>
-                            {row.doctorNeeded && (
-                              <div className="text-xs text-slate-500 mt-0.5">Needs: {row.doctorNeeded}</div>
+                            {getPriorityBadge(row.priority) || (
+                              <span className="text-xs text-slate-500">—</span>
                             )}
-                            </td>
+                            {row.doctorNeeded && (
+                              <div className="text-[10px] text-slate-500 mt-1">Needs: {row.doctorNeeded}</div>
+                            )}
+                          </td>
                           <td className="p-4">
                             <span className="text-xs text-slate-400">{row.department || 'General'}</span>
                             {row.ward && (
                               <div className="text-xs text-slate-500 mt-0.5">Ward: {row.ward}</div>
                             )}
-                            </td>
+                          </td>
                           <td className="p-4">
                             <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium ${
                               row.status === 'active' 
@@ -561,9 +678,9 @@ export function PatientHistory() {
                                 : 'bg-slate-500/20 text-slate-400 border border-slate-500/30'
                             }`}>
                               {row.status === 'active' && <div className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />}
-                              {row.status === 'active' ? 'Active Emergency' : row.status === 'discharged' ? 'Discharged' : 'Treated'}
+                              {row.status === 'active' ? 'Active' : row.status === 'discharged' ? 'Discharged' : 'Treated'}
                             </span>
-                            </td>
+                          </td>
                           <td className="p-4">
                             <button 
                               onClick={() => {
@@ -575,8 +692,8 @@ export function PatientHistory() {
                               <Eye size={12} />
                               View Case
                             </button>
-                            </td>
-                          </tr>
+                          </td>
+                        </tr>
                       );
                     })}
                   </tbody>
@@ -851,6 +968,9 @@ export function PatientHistory() {
                     {selectedRecord.bedNumber && (
                       <p className="text-xs text-cyan-400 mt-1">🛏️ Bed: {selectedRecord.bedNumber} | Ward: {selectedRecord.ward}</p>
                     )}
+                    {selectedRecord.priority && (
+                      <div className="mt-1">{getPriorityBadge(selectedRecord.priority)}</div>
+                    )}
                   </div>
                 </div>
                 <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium ${
@@ -864,6 +984,25 @@ export function PatientHistory() {
                   {selectedRecord.status === 'active' ? 'Active Emergency' : selectedRecord.status === 'discharged' ? 'Discharged' : 'Treated'}
                 </span>
               </div>
+
+              {/* Symptoms */}
+              {selectedRecord.symptoms && selectedRecord.symptoms.length > 0 && (
+                <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4">
+                  <div className="flex items-start gap-3">
+                    <Shield size={18} className="text-blue-400 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-semibold text-blue-400 uppercase tracking-wider">Symptoms</p>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {selectedRecord.symptoms.map((symptom, idx) => (
+                          <span key={idx} className="text-xs bg-blue-950/30 text-blue-300 px-2 py-0.5 rounded border border-blue-800/30">
+                            {symptom}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Emergency Alert */}
               {selectedRecord.natureOfEmergency && (
@@ -895,6 +1034,20 @@ export function PatientHistory() {
                     <Activity size={16} className="text-emerald-400 mx-auto mb-1" />
                     <p className="text-2xl font-bold text-white">{selectedRecord.bloodPressureSystolic}/{selectedRecord.bloodPressureDiastolic}</p>
                     <p className="text-xs text-slate-400">Blood Pressure (mmHg)</p>
+                  </div>
+                )}
+                {selectedRecord.oxygenSaturation && (
+                  <div className="bg-slate-800/50 rounded-xl p-3 text-center">
+                    <Shield size={16} className="text-blue-400 mx-auto mb-1" />
+                    <p className="text-2xl font-bold text-white">{selectedRecord.oxygenSaturation}%</p>
+                    <p className="text-xs text-slate-400">O₂ Saturation</p>
+                  </div>
+                )}
+                {selectedRecord.respiratoryRate && (
+                  <div className="bg-slate-800/50 rounded-xl p-3 text-center">
+                    <Wind size={16} className="text-purple-400 mx-auto mb-1" />
+                    <p className="text-2xl font-bold text-white">{selectedRecord.respiratoryRate}</p>
+                    <p className="text-xs text-slate-400">Respiratory Rate</p>
                   </div>
                 )}
                 <div className="bg-slate-800/50 rounded-xl p-3 text-center">
