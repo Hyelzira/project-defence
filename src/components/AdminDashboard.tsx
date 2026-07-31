@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, Calendar, HeartPulse, History, Activity, LogOut, 
   Menu, X, Settings, Search, Plus, TrendingUp, Sliders, Layers, 
@@ -171,6 +172,7 @@ const getTriageCounts = (cases: TriageCase[]) => {
 };
 
 export default function AdminDashboard() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -447,10 +449,12 @@ export default function AdminDashboard() {
   const inProgressCount = appointments.filter(a => a.status === 'in-progress').length;
   const completedToday = appointments.filter(a => a.status === 'completed').length;
 
+  // Updated logout handler using React Router navigation
   const handleTerminateSession = () => {
     setIsTerminateModalOpen(false);
     setSidebarOpen(false);
-    window.location.href = '/dashboard';
+    // Navigate to the dashboard route using React Router
+    navigate('/');
   };
 
   // Format symptoms input - UPDATED
@@ -529,12 +533,13 @@ export default function AdminDashboard() {
             <Settings size={15} className="flex-shrink-0" />
             {(!sidebarCollapsed || sidebarOpen) && <span className="truncate">System Config</span>}
           </button>
+          {/* UPDATED: Changed button text from "Terminate Session" to "Logout" */}
           <button 
             onClick={() => setIsTerminateModalOpen(true)}
             className={`w-full flex items-center gap-3 px-3 py-2.5 text-xs text-rose-400 hover:bg-rose-950/20 rounded transition-colors ${sidebarCollapsed && !sidebarOpen ? 'justify-center' : ''}`}
           >
             <LogOut size={15} className="flex-shrink-0" />
-            {(!sidebarCollapsed || sidebarOpen) && <span className="truncate">Terminate Session</span>}
+            {(!sidebarCollapsed || sidebarOpen) && <span className="truncate">Logout</span>}
           </button>
         </div>
       </aside>
@@ -1877,7 +1882,7 @@ export default function AdminDashboard() {
       )}
 
       {/* ============================================================ */}
-      {/* MODAL: TERMINATE SESSION */}
+      {/* MODAL: LOGOUT - UPDATED with changed text */}
       {/* ============================================================ */}
       {isTerminateModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -1897,12 +1902,12 @@ export default function AdminDashboard() {
             </div>
             <div className="pt-2 flex flex-col sm:flex-row justify-end gap-2 text-xs">
               <button onClick={() => setIsTerminateModalOpen(false)} className="px-3 py-2 border border-slate-800 text-slate-400 hover:text-slate-200 rounded">Cancel</button>
-              <button onClick={handleTerminateSession} className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold rounded transition-colors">Confirm Terminate</button>
+              {/* UPDATED: Changed button text from "Confirm Terminate" to "Confirm Logout" */}
+              <button onClick={handleTerminateSession} className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold rounded transition-colors">Confirm Logout</button>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 }
