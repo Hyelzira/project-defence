@@ -37,7 +37,7 @@ export function PharmacyManagement() {
   const [editingDrug, setEditingDrug] = useState<Drug | null>(null);
   const [newDrug, setNewDrug] = useState<Partial<Drug>>({});
 
-  const categories = ['All', 'Analgesic','Antivirals', 'Antibiotic', 'Antimalarial', 'Anticonvulsants', 'Antidepressants', 'Antipyretics', 'Vitamin', 'Anti-inflammatory','Antihypertensives' , 'Anticoagulants','Rehydration'];
+  const categories = ['All', 'Analgesic','Antivirals', 'Antibiotic', 'Antimalarial', 'Anticonvulsants', 'Antidepressants', 'Antipyretics', 'Vitamin', 'Anti-inflammatory','Antihypertensives' , 'Anticoagulants','Rehydration', 'Lubricants', 'Birth Control'];
 
   const filteredDrugs = drugs.filter(drug => 
     (selectedCategory === 'All' || drug.category === selectedCategory) &&
