@@ -203,6 +203,14 @@ export function Navbar({ isAuthenticated }: NavbarProps) {
       <div className={`fixed inset-0 z-50 lg:hidden transition-opacity ${isMobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
         <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm" onClick={() => setIsMobileMenuOpen(false)} />
         <div className={`absolute top-0 right-0 w-64 h-full bg-slate-950 border-l border-slate-900 p-4 transition-transform ${isMobileMenuOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+          
+          {/* === ADDED WELCOME SECTION === */}
+          <div className="flex flex-col mb-3 border-b border-slate-800 pb-3">
+            <span className="text-[11px] font-medium text-slate-500">Welcome back,</span>
+            <span className="text-lg font-bold text-slate-100 leading-tight">Hyelzira</span>
+          </div>
+          {/* ============================= */}
+
           <div className="flex items-center justify-between pb-4 border-b border-slate-900 mb-4">
             <span className="text-xs uppercase tracking-wider text-slate-500 font-bold">Portal Navigation</span>
             <button onClick={() => setIsMobileMenuOpen(false)} className="text-slate-400 hover:text-slate-200">
@@ -231,7 +239,6 @@ export function Navbar({ isAuthenticated }: NavbarProps) {
                 </div>
               </div>
             ))}
-            {/* ADMIN PORTAL REMOVED FROM MOBILE MENU */}
           </div>
         </div>
       </div>

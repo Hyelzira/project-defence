@@ -184,6 +184,10 @@ export default function AdminDashboard() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
 
+  // State for admin login status - ADDED for welcome message
+  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(true); // Set to true for demo
+  const [adminName, setAdminName] = useState("Hyelzira"); // Admin name
+
   // State for appointments with FCFS queue management
   const [appointments, setAppointments] = useState<Appointment[]>(INITIAL_APPOINTMENTS);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
@@ -453,6 +457,8 @@ export default function AdminDashboard() {
   const handleTerminateSession = () => {
     setIsTerminateModalOpen(false);
     setSidebarOpen(false);
+    // Set admin logged in state to false on logout
+    setIsAdminLoggedIn(false);
     // Navigate to the dashboard route using React Router
     navigate('/');
   };
@@ -533,7 +539,6 @@ export default function AdminDashboard() {
             <Settings size={15} className="flex-shrink-0" />
             {(!sidebarCollapsed || sidebarOpen) && <span className="truncate">System Config</span>}
           </button>
-          {/* UPDATED: Changed button text from "Terminate Session" to "Logout" */}
           <button 
             onClick={() => setIsTerminateModalOpen(true)}
             className={`w-full flex items-center gap-3 px-3 py-2.5 text-xs text-rose-400 hover:bg-rose-950/20 rounded transition-colors ${sidebarCollapsed && !sidebarOpen ? 'justify-center' : ''}`}
@@ -547,7 +552,7 @@ export default function AdminDashboard() {
       {/* RIGHT WORKSPACE */}
       <div className="flex-1 flex flex-col min-w-0">
         
-        {/* HEADER */}
+        {/* HEADER - UPDATED to show welcome admin */}
         <header className="h-16 border-b border-slate-900 bg-slate-950 flex items-center justify-between px-4 lg:px-8">
           <div className="flex items-center gap-4 min-w-0">
             <button 
@@ -557,8 +562,20 @@ export default function AdminDashboard() {
               <Menu size={16} />
             </button>
             <div className="min-w-0">
-              <h2 className="text-sm font-bold text-slate-200 uppercase tracking-wider truncate">Clinical Telemetry Desk</h2>
-              <p className="text-[11px] text-slate-500 font-medium truncate">Real-time status monitor Node</p>
+              {isAdminLoggedIn ? (
+                <>
+                  <h2 className="text-sm font-bold text-emerald-400 uppercase tracking-wider truncate flex items-center gap-2">
+                    <span>👋 Welcome {adminName}</span>
+                    <span className="text-[8px] bg-emerald-950/50 text-emerald-300 border border-emerald-800/50 px-2 py-0.5 rounded-full font-normal">Logged In</span>
+                  </h2>
+                  <p className="text-[11px] text-slate-500 font-medium truncate">Clinical Telemetry Desk • Admin Panel</p>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-sm font-bold text-slate-200 uppercase tracking-wider truncate">Clinical Telemetry Desk</h2>
+                  <p className="text-[11px] text-slate-500 font-medium truncate">Real-time status monitor Node</p>
+                </>
+              )}
             </div>
           </div>
 
@@ -1156,7 +1173,7 @@ export default function AdminDashboard() {
           )}
 
           {/* ============================================================ */}
-          {/* HISTORY TAB */}
+          {/* HISTORY TAB - UPDATED to show all departments */}
           {/* ============================================================ */}
           {activeTab === 'history' && (
             <div className="space-y-6">
@@ -1164,9 +1181,9 @@ export default function AdminDashboard() {
                 <div>
                   <h2 className="text-lg font-bold text-slate-200 flex items-center gap-2">
                     <History className="text-cyan-400" size={20} />
-                    Triage & Emergency History
+                    Department History & Records
                   </h2>
-                  <p className="text-sm text-slate-500">Complete record of all triage cases • {triageCases.length} total records</p>
+                  <p className="text-sm text-slate-500">Complete records from all departments</p>
                 </div>
                 <button 
                   onClick={() => setIsNewTriageModalOpen(true)}
@@ -1176,94 +1193,242 @@ export default function AdminDashboard() {
                 </button>
               </div>
 
-              {/* History Stats */}
+              {/* Overall Stats */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="bg-slate-900 border border-slate-800/70 rounded-xl p-3 text-center">
+                  <p className="text-2xl font-bold text-cyan-400">{triageCases.length + appointments.length}</p>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Total Records</p>
+                </div>
                 <div className="bg-slate-900 border border-slate-800/70 rounded-xl p-3 text-center">
                   <p className="text-2xl font-bold text-rose-400">{triageCases.filter(c => c.priority === 'emergency').length}</p>
                   <p className="text-[10px] text-slate-500 uppercase tracking-wider">Emergency Cases</p>
                 </div>
                 <div className="bg-slate-900 border border-slate-800/70 rounded-xl p-3 text-center">
-                  <p className="text-2xl font-bold text-amber-400">{triageCases.filter(c => c.status === 'waiting' || c.status === 'in-assessment').length}</p>
-                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Active Assessments</p>
+                  <p className="text-2xl font-bold text-emerald-400">{appointments.filter(a => a.status === 'completed').length}</p>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Completed</p>
                 </div>
                 <div className="bg-slate-900 border border-slate-800/70 rounded-xl p-3 text-center">
-                  <p className="text-2xl font-bold text-emerald-400">{triageCases.filter(c => c.status === 'discharged').length}</p>
-                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Discharged</p>
-                </div>
-                <div className="bg-slate-900 border border-slate-800/70 rounded-xl p-3 text-center">
-                  <p className="text-2xl font-bold text-cyan-400">{triageCases.length}</p>
-                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Total Records</p>
+                  <p className="text-2xl font-bold text-amber-400">{appointments.filter(a => a.status === 'in-progress' || a.status === 'scheduled').length + triageCases.filter(c => c.status === 'waiting' || c.status === 'in-assessment' || c.status === 'treatment').length}</p>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wider">Active Cases</p>
                 </div>
               </div>
 
-              {/* History Table */}
-              <div className="bg-slate-900 border border-slate-800/80 rounded-xl overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-800 bg-slate-950/50">
-                        <th className="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Patient</th>
-                        <th className="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">ID</th>
-                        <th className="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Priority</th>
-                        <th className="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Status</th>
-                        <th className="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Department</th>
-                        <th className="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Doctor</th>
-                        <th className="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Time</th>
-                        <th className="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {triageCases.length > 0 ? (
-                        triageCases.map((caseItem) => (
-                          <tr key={caseItem.id} className="border-b border-slate-800/40 hover:bg-slate-800/20 transition-colors">
-                            <td className="px-4 py-3 text-sm font-medium text-slate-200">{caseItem.patientName}</td>
-                            <td className="px-4 py-3 text-xs text-slate-500 font-mono">{caseItem.patientId}</td>
-                            <td className="px-4 py-3">
-                              <span className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded ${
-                                caseItem.priority === 'emergency' ? 'bg-rose-950/60 text-rose-400 border border-rose-900/50' :
-                                caseItem.priority === 'urgent' ? 'bg-amber-950/60 text-amber-400 border border-amber-900/50' :
-                                'bg-green-950/60 text-green-400 border border-green-900/50'
-                              }`}>
-                                {caseItem.priority}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className={`text-[9px] font-medium uppercase px-2 py-0.5 rounded ${
-                                caseItem.status === 'waiting' ? 'text-amber-400 bg-amber-950/30 border border-amber-900/30' :
-                                caseItem.status === 'in-assessment' ? 'text-blue-400 bg-blue-950/30 border border-blue-900/30' :
-                                caseItem.status === 'treatment' ? 'text-rose-400 bg-rose-950/30 border border-rose-900/30' :
-                                'text-emerald-400 bg-emerald-950/30 border border-emerald-900/30'
-                              }`}>
-                                {caseItem.status.replace('-', ' ')}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-xs text-slate-400">{caseItem.department || '—'}</td>
-                            <td className="px-4 py-3 text-xs text-slate-400">{caseItem.doctorNeeded || '—'}</td>
-                            <td className="px-4 py-3 text-xs text-slate-400 font-mono">{caseItem.timestamp}</td>
-                            <td className="px-4 py-3">
-                              <button 
-                                onClick={() => setSelectedTriage(caseItem)}
-                                className="p-1 text-slate-500 hover:text-cyan-400 transition-colors"
-                                title="View Details"
-                              >
-                                <Eye size={14} />
-                              </button>
+              {/* Department Sections */}
+              <div className="space-y-4">
+                
+                {/* ============ TRIAGE & EMERGENCY ============ */}
+                <div className="bg-slate-900 border border-rose-800/30 rounded-xl overflow-hidden">
+                  <div className="px-4 py-2.5 bg-rose-950/20 border-b border-rose-800/30 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Ambulance size={16} className="text-rose-400" />
+                      <h3 className="text-sm font-bold text-rose-400 uppercase tracking-wider">Triage & Emergency</h3>
+                      <span className="text-[10px] text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">{triageCases.length} records</span>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-800 bg-slate-950/50">
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Patient</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">ID</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Priority</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Department</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Doctor</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Time</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {triageCases.length > 0 ? (
+                          triageCases.map((caseItem) => (
+                            <tr key={caseItem.id} className="border-b border-slate-800/40 hover:bg-slate-800/20 transition-colors">
+                              <td className="px-4 py-2.5 text-sm font-medium text-slate-200">{caseItem.patientName}</td>
+                              <td className="px-4 py-2.5 text-xs text-slate-500 font-mono">{caseItem.patientId}</td>
+                              <td className="px-4 py-2.5">
+                                <span className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded ${
+                                  caseItem.priority === 'emergency' ? 'bg-rose-950/60 text-rose-400 border border-rose-900/50' :
+                                  caseItem.priority === 'urgent' ? 'bg-amber-950/60 text-amber-400 border border-amber-900/50' :
+                                  'bg-green-950/60 text-green-400 border border-green-900/50'
+                                }`}>
+                                  {caseItem.priority}
+                                </span>
+                              </td>
+                              <td className="px-4 py-2.5">
+                                <span className={`text-[9px] font-medium uppercase px-2 py-0.5 rounded ${
+                                  caseItem.status === 'waiting' ? 'text-amber-400 bg-amber-950/30 border border-amber-900/30' :
+                                  caseItem.status === 'in-assessment' ? 'text-blue-400 bg-blue-950/30 border border-blue-900/30' :
+                                  caseItem.status === 'treatment' ? 'text-rose-400 bg-rose-950/30 border border-rose-900/30' :
+                                  'text-emerald-400 bg-emerald-950/30 border border-emerald-900/30'
+                                }`}>
+                                  {caseItem.status.replace('-', ' ')}
+                                </span>
+                              </td>
+                              <td className="px-4 py-2.5 text-xs text-slate-400">{caseItem.department || '—'}</td>
+                              <td className="px-4 py-2.5 text-xs text-slate-400">{caseItem.doctorNeeded || '—'}</td>
+                              <td className="px-4 py-2.5 text-xs text-slate-400 font-mono">{caseItem.timestamp}</td>
+                              <td className="px-4 py-2.5">
+                                <button 
+                                  onClick={() => setSelectedTriage(caseItem)}
+                                  className="p-1 text-slate-500 hover:text-cyan-400 transition-colors"
+                                  title="View Details"
+                                >
+                                  <Eye size={14} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                              <p className="text-sm">No triage records available</p>
                             </td>
                           </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
-                            <div className="flex flex-col items-center gap-2">
-                              <History size={24} className="text-slate-600" />
-                              <p className="text-sm">No history records available</p>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
+
+                {/* ============ APPOINTMENTS ============ */}
+                <div className="bg-slate-900 border border-cyan-800/30 rounded-xl overflow-hidden">
+                  <div className="px-4 py-2.5 bg-cyan-950/20 border-b border-cyan-800/30 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Calendar size={16} className="text-cyan-400" />
+                      <h3 className="text-sm font-bold text-cyan-400 uppercase tracking-wider">Appointments</h3>
+                      <span className="text-[10px] text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">{appointments.length} records</span>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-800 bg-slate-950/50">
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Patient</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">ID</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Queue #</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Date</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Time</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Department</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Doctor</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                          <th className="text-left px-4 py-2.5 text-[9px] font-bold text-slate-500 uppercase tracking-wider">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {appointments.length > 0 ? (
+                          appointments.map((app) => (
+                            <tr key={app.id} className="border-b border-slate-800/40 hover:bg-slate-800/20 transition-colors">
+                              <td className="px-4 py-2.5 text-sm font-medium text-slate-200">{app.patientName}</td>
+                              <td className="px-4 py-2.5 text-xs text-slate-500 font-mono">{app.patientId}</td>
+                              <td className="px-4 py-2.5 text-sm font-bold text-slate-400">#{app.queueNumber}</td>
+                              <td className="px-4 py-2.5 text-xs text-slate-400">{app.date}</td>
+                              <td className="px-4 py-2.5 text-xs text-slate-400">{app.time}</td>
+                              <td className="px-4 py-2.5 text-xs text-slate-400">{app.department}</td>
+                              <td className="px-4 py-2.5 text-xs text-slate-400">{app.doctor}</td>
+                              <td className="px-4 py-2.5">
+                                <span className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded ${getStatusBadge(app.status)} flex items-center gap-1 w-fit`}>
+                                  {getStatusIcon(app.status)} {app.status}
+                                </span>
+                              </td>
+                              <td className="px-4 py-2.5">
+                                <button 
+                                  onClick={() => { setViewingAppointment(app); setIsViewModalOpen(true); }}
+                                  className="p-1 text-slate-500 hover:text-cyan-400 transition-colors"
+                                  title="View Details"
+                                >
+                                  <Eye size={14} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
+                              <p className="text-sm">No appointment records available</p>
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* ============ PHARMACY ============ */}
+                <div className="bg-slate-900 border border-emerald-800/30 rounded-xl overflow-hidden">
+                  <div className="px-4 py-2.5 bg-emerald-950/20 border-b border-emerald-800/30 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Heart size={16} className="text-emerald-400" />
+                      <h3 className="text-sm font-bold text-emerald-400 uppercase tracking-wider">Pharmacy</h3>
+                      <span className="text-[10px] text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">0 records</span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 italic">Coming soon</span>
+                  </div>
+                  <div className="p-8 text-center text-slate-500">
+                    <div className="flex flex-col items-center gap-2">
+                      <Heart size={32} className="text-slate-700" />
+                      <p className="text-sm">Pharmacy records module is currently being integrated</p>
+                      <p className="text-xs text-slate-600">Prescriptions, medication dispensing, and inventory management</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* ============ BED MANAGEMENT ============ */}
+                <div className="bg-slate-900 border border-blue-800/30 rounded-xl overflow-hidden">
+                  <div className="px-4 py-2.5 bg-blue-950/20 border-b border-blue-800/30 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Layers size={16} className="text-blue-400" />
+                      <h3 className="text-sm font-bold text-blue-400 uppercase tracking-wider">Bed Management</h3>
+                      <span className="text-[10px] text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">0 records</span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 italic">Coming soon</span>
+                  </div>
+                  <div className="p-8 text-center text-slate-500">
+                    <div className="flex flex-col items-center gap-2">
+                      <Layers size={32} className="text-slate-700" />
+                      <p className="text-sm">Bed management module is currently being integrated</p>
+                      <p className="text-xs text-slate-600">Ward allocation, bed occupancy tracking, and capacity management</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* ============ LABORATORY ============ */}
+                <div className="bg-slate-900 border border-purple-800/30 rounded-xl overflow-hidden">
+                  <div className="px-4 py-2.5 bg-purple-950/20 border-b border-purple-800/30 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Stethoscope size={16} className="text-purple-400" />
+                      <h3 className="text-sm font-bold text-purple-400 uppercase tracking-wider">Laboratory</h3>
+                      <span className="text-[10px] text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">0 records</span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 italic">Coming soon</span>
+                  </div>
+                  <div className="p-8 text-center text-slate-500">
+                    <div className="flex flex-col items-center gap-2">
+                      <Stethoscope size={32} className="text-slate-700" />
+                      <p className="text-sm">Laboratory module is currently being integrated</p>
+                      <p className="text-xs text-slate-600">Test results, specimen tracking, and diagnostic services</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* ============ RADIOLOGY ============ */}
+                <div className="bg-slate-900 border border-amber-800/30 rounded-xl overflow-hidden">
+                  <div className="px-4 py-2.5 bg-amber-950/20 border-b border-amber-800/30 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Activity size={16} className="text-amber-400" />
+                      <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider">Radiology</h3>
+                      <span className="text-[10px] text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">0 records</span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 italic">Coming soon</span>
+                  </div>
+                  <div className="p-8 text-center text-slate-500">
+                    <div className="flex flex-col items-center gap-2">
+                      <Activity size={32} className="text-slate-700" />
+                      <p className="text-sm">Radiology module is currently being integrated</p>
+                      <p className="text-xs text-slate-600">X-rays, CT scans, MRI, and imaging services</p>
+                    </div>
+                  </div>
+                </div>
+
               </div>
             </div>
           )}
@@ -1902,7 +2067,6 @@ export default function AdminDashboard() {
             </div>
             <div className="pt-2 flex flex-col sm:flex-row justify-end gap-2 text-xs">
               <button onClick={() => setIsTerminateModalOpen(false)} className="px-3 py-2 border border-slate-800 text-slate-400 hover:text-slate-200 rounded">Cancel</button>
-              {/* UPDATED: Changed button text from "Confirm Terminate" to "Confirm Logout" */}
               <button onClick={handleTerminateSession} className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold rounded transition-colors">Confirm Logout</button>
             </div>
           </div>
