@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTheme } from '../hooks/useTheme';
+import { useDb } from '../context/DbContext';
 import {
   Settings as SettingsIcon,
   Palette,
@@ -250,6 +251,7 @@ const languageNames: Record<string, string> = {
 
 export function Settings() {
   const { theme, setTheme } = useTheme();
+  const { execQuery, runStmt, isDbReady } = useDb();
   const [settings, setSettings] = useState<SettingsState>({
     theme: theme,
     notifications: true,
@@ -266,19 +268,21 @@ export function Settings() {
   // Get active translation block dynamically based on state
   const t = translations[settings.language] || translations['en'];
 
-  // Load configuration safely from localStorage on component mount
+  // Load configuration from SQLite
   useEffect(() => {
-    const savedSettings = localStorage.getItem('appSettings');
-    if (savedSettings) {
-      try {
-        const parsed = JSON.parse(savedSettings);
-        setSettings(prev => ({ ...prev, ...parsed, theme }));
-        localStorage.setItem('appLanguage', parsed.language);
-      } catch (e) {
-        console.error("Failed to parse local storage configuration", e);
-      }
+    if (!isDbReady) return;
+    const dbSettings = execQuery<{ key: string; value: string }>('SELECT key, value FROM settings');
+    if (dbSettings.length > 0) {
+      const obj: any = {};
+      dbSettings.forEach((row: { key: string; value: string }) => {
+        if (row.value === 'true') obj[row.key] = true;
+        else if (row.value === 'false') obj[row.key] = false;
+        else if (!isNaN(Number(row.value))) obj[row.key] = Number(row.value);
+        else obj[row.key] = row.value;
+      });
+      setSettings(prev => ({ ...prev, ...obj, theme }));
     }
-  }, []);
+  }, [isDbReady]);
 
   // Sync component theme state with global theme context
   useEffect(() => {
@@ -311,10 +315,19 @@ export function Settings() {
   };
 
   // Explicit Save Confirmation Functionality
-  const saveSettings = () => {
+  const saveSettings = async () => {
     localStorage.setItem('appSettings', JSON.stringify(settings));
     setTheme(settings.theme);
     localStorage.setItem('appLanguage', settings.language);
+
+    for (const [key, val] of Object.entries(settings)) {
+      await runStmt(
+        `INSERT INTO settings (key, value) VALUES (?, ?) 
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+        [key, String(val)]
+      );
+    }
+
     setMessageType('success');
     setMessage(t.saved);
     setTimeout(() => setMessage(''), 3000);

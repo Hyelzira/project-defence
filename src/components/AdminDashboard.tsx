@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, Calendar, HeartPulse, History, Activity, LogOut, 
@@ -44,124 +44,6 @@ interface TriageCase {
   doctorNeeded?: string;
 }
 
-// MOCK APPOINTMENTS WITH QUEUE NUMBERS (FCFS)
-const INITIAL_APPOINTMENTS: Appointment[] = [
-  { id: 'APT-902', patientName: 'John Doe', patientId: 'FUGA-091', date: '2026-06-18', time: '09:00 AM', type: 'General Checkup', status: 'scheduled', doctor: 'Dr. Grace Okonkwo', department: 'General Medicine', queueNumber: 1, arrivalTime: '08:45 AM' },
-  { id: 'APT-511', patientName: 'Jane Smith', patientId: 'FUGA-402', date: '2026-06-18', time: '10:30 AM', type: 'Cardiology Visit', status: 'in-progress', doctor: 'Dr. Emmanuel Adeyemi', department: 'Cardiology', queueNumber: 2, arrivalTime: '10:15 AM' },
-  { id: 'APT-108', patientName: 'Mike Brown', patientId: 'FUGA-771', date: '2026-06-18', time: '11:45 AM', type: 'Pediatrics Evaluation', status: 'scheduled', doctor: 'Dr. Sarah Johnson', department: 'Pediatrics', queueNumber: 3, arrivalTime: '11:30 AM' },
-  { id: 'APT-205', patientName: 'Aisha Abdullahi', patientId: 'FUGA-334', date: '2026-06-18', time: '12:15 PM', type: 'Antenatal Care', status: 'scheduled', doctor: 'Dr. Fatima Bello', department: 'Obstetrics', queueNumber: 4, arrivalTime: '12:00 PM' },
-  { id: 'APT-673', patientName: 'Oluwaseun Ogunleye', patientId: 'FUGA-557', date: '2026-06-18', time: '02:00 PM', type: 'Physiotherapy', status: 'scheduled', doctor: 'Dr. Chidi Okonkwo', department: 'Physiotherapy', queueNumber: 5, arrivalTime: '01:45 PM' },
-];
-
-// EXPANDED MOCK TRIAGE DATA WITH DIVERSE PATIENT STATUSES
-const MOCK_TRIAGE: TriageCase[] = [
-  { 
-    id: 'TRG-881', 
-    patientName: 'Aliyu Umar', 
-    patientId: 'FUGA-882', 
-    timestamp: '08:45 AM', 
-    priority: 'emergency', 
-    symptoms: ['Acute Chest pain', 'Dyspnea'], 
-    vitals: { heartRate: 104, temperature: 37.8, bloodPressure: '150/95', oxygenSaturation: 91, respiratoryRate: 22 }, 
-    status: 'in-assessment',
-    department: 'Cardiology',
-    doctorNeeded: 'Cardiologist'
-  },
-  { 
-    id: 'TRG-402', 
-    patientName: 'Chidi Okafor', 
-    patientId: 'FUGA-119', 
-    timestamp: '09:15 AM', 
-    priority: 'urgent', 
-    symptoms: ['High Fever', 'Migraine'], 
-    vitals: { heartRate: 92, temperature: 39.1, bloodPressure: '130/85', oxygenSaturation: 97, respiratoryRate: 18 }, 
-    status: 'waiting',
-    department: 'Infectious Diseases',
-    doctorNeeded: 'Infectious Disease Specialist'
-  },
-  { 
-    id: 'TRG-103', 
-    patientName: 'Sarah Williams', 
-    patientId: 'FUGA-204', 
-    timestamp: '10:30 AM', 
-    priority: 'emergency', 
-    symptoms: ['Stroke symptoms', 'Loss of consciousness'], 
-    vitals: { heartRate: 112, temperature: 36.8, bloodPressure: '160/100', oxygenSaturation: 88, respiratoryRate: 24 }, 
-    status: 'treatment',
-    department: 'Neurology',
-    doctorNeeded: 'Neurologist'
-  },
-  { 
-    id: 'TRG-215', 
-    patientName: 'Oluwafemi Adebayo', 
-    patientId: 'FUGA-456', 
-    timestamp: '11:00 AM', 
-    priority: 'urgent', 
-    symptoms: ['Severe abdominal pain', 'Nausea'], 
-    vitals: { heartRate: 96, temperature: 38.2, bloodPressure: '140/90', oxygenSaturation: 96, respiratoryRate: 20 }, 
-    status: 'treatment',
-    department: 'General Surgery',
-    doctorNeeded: 'Surgeon'
-  },
-  { 
-    id: 'TRG-067', 
-    patientName: 'Maria Santos', 
-    patientId: 'FUGA-782', 
-    timestamp: '09:45 AM', 
-    priority: 'standard', 
-    symptoms: ['Fever', 'Cough'], 
-    vitals: { heartRate: 78, temperature: 38.5, bloodPressure: '120/80', oxygenSaturation: 98, respiratoryRate: 16 }, 
-    status: 'discharged',
-    department: 'General Medicine'
-  },
-  { 
-    id: 'TRG-378', 
-    patientName: 'David Okonkwo', 
-    patientId: 'FUGA-904', 
-    timestamp: '08:15 AM', 
-    priority: 'emergency', 
-    symptoms: ['Cardiac arrest', 'CPR in progress'], 
-    vitals: { heartRate: 0, temperature: 36.5, bloodPressure: '0/0', oxygenSaturation: 0, respiratoryRate: 0 }, 
-    status: 'treatment',
-    department: 'ICU',
-    doctorNeeded: 'Cardiologist'
-  },
-  { 
-    id: 'TRG-591', 
-    patientName: 'Fatima Bello', 
-    patientId: 'FUGA-213', 
-    timestamp: '12:30 PM', 
-    priority: 'standard', 
-    symptoms: ['Routine check', 'Blood pressure monitoring'], 
-    vitals: { heartRate: 72, temperature: 36.7, bloodPressure: '118/78', oxygenSaturation: 99, respiratoryRate: 14 }, 
-    status: 'discharged',
-    department: 'General Medicine'
-  },
-  { 
-    id: 'TRG-842', 
-    patientName: 'Emeka Nwosu', 
-    patientId: 'FUGA-567', 
-    timestamp: '01:15 PM', 
-    priority: 'urgent', 
-    symptoms: ['Severe headache', 'Vision problems'], 
-    vitals: { heartRate: 88, temperature: 37.2, bloodPressure: '145/92', oxygenSaturation: 96, respiratoryRate: 18 }, 
-    status: 'waiting',
-    department: 'Neurology',
-    doctorNeeded: 'Neurologist'
-  },
-  { 
-    id: 'TRG-726', 
-    patientName: 'Grace Mwangi', 
-    patientId: 'FUGA-338', 
-    timestamp: '02:00 PM', 
-    priority: 'standard', 
-    symptoms: ['Minor injury', 'Wound dressing'], 
-    vitals: { heartRate: 68, temperature: 36.5, bloodPressure: '115/75', oxygenSaturation: 99, respiratoryRate: 14 }, 
-    status: 'discharged',
-    department: 'Emergency'
-  },
-];
-
 // Calculate triage status counts
 const getTriageCounts = (cases: TriageCase[]) => {
   const critical = cases.filter(c => c.priority === 'emergency' && c.status !== 'discharged').length;
@@ -171,8 +53,11 @@ const getTriageCounts = (cases: TriageCase[]) => {
   return { critical, urgent, recovering, discharged };
 };
 
+import { useDb } from '../context/DbContext';
+
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const { execQuery, runStmt, dbVersion, isDbReady } = useDb();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -186,15 +71,71 @@ export default function AdminDashboard() {
 
   // State for admin login status - ADDED for welcome message
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(true); // Set to true for demo
-  const [adminName, setAdminName] = useState("Hyelzira"); // Admin name
+  const [adminName] = useState("Hyelzira"); // Admin name
 
   // State for appointments with FCFS queue management
-  const [appointments, setAppointments] = useState<Appointment[]>(INITIAL_APPOINTMENTS);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [viewingAppointment, setViewingAppointment] = useState<Appointment | null>(null);
 
   // Triage data state
-  const [triageCases, setTriageCases] = useState<TriageCase[]>(MOCK_TRIAGE);
+  const [triageCases, setTriageCases] = useState<TriageCase[]>([]);
+
+  useEffect(() => {
+    if (!isDbReady) return;
+    const dbApts = execQuery<any>('SELECT * FROM appointments ORDER BY id ASC');
+    const mappedApts: Appointment[] = dbApts.map((a, idx) => ({
+      id: `APT-${String(a.id).padStart(3, '0')}`,
+      patientName: a.patientName,
+      patientId: a.patientId,
+      date: a.date,
+      time: a.time,
+      type: a.type,
+      status: a.status as any,
+      doctor: a.doctor,
+      department: a.doctorSpecialty || 'General Medicine',
+      queueNumber: idx + 1,
+      arrivalTime: a.time
+    }));
+    setAppointments(mappedApts);
+
+    const dbTriage = execQuery<any>('SELECT * FROM triage_cases ORDER BY triageTime DESC');
+    const mappedTriage: TriageCase[] = dbTriage.map((t, idx) => {
+      let vitals = { heartRate: 75, temperature: 36.6, bloodPressure: '120/80', oxygenSaturation: 98, respiratoryRate: 18 };
+      try {
+        if (t.vitalSigns) {
+          const parsed = JSON.parse(t.vitalSigns);
+          vitals = {
+            heartRate: parsed.heartRate || 75,
+            temperature: parsed.temp || parsed.temperature || 36.6,
+            bloodPressure: parsed.bp || parsed.bloodPressure || '120/80',
+            oxygenSaturation: parsed.oxygenSat || parsed.spo2 || 98,
+            respiratoryRate: parsed.respRate || 18
+          };
+        }
+      } catch (e) {}
+
+      let priority: any = 'standard';
+      if (t.priorityLevel?.includes('RED') || t.severityScore >= 4) priority = 'emergency';
+      else if (t.priorityLevel?.includes('YELLOW') || t.severityScore >= 2) priority = 'urgent';
+
+      return {
+        id: t.id || `TRG-${idx + 1}`,
+        patientName: t.patientName,
+        patientId: t.patientId,
+        timestamp: t.triageTime || 'Just now',
+        priority: priority,
+        symptoms: [t.primaryComplaint || 'Assessment'],
+        vitals: vitals,
+        arrivalTime: t.triageTime || 'Just now',
+        status: t.status?.toLowerCase() === 'treated & discharged' ? 'discharged' : 'waiting',
+        department: 'Triage & ER',
+        doctorNeeded: t.assignedTo || 'Duty Doctor',
+        notes: t.notes || ''
+      };
+    });
+    setTriageCases(mappedTriage);
+  }, [isDbReady, dbVersion]);
 
   // State for triage filters
   const [triagePriorityFilter, setTriagePriorityFilter] = useState<string>('all');
@@ -257,35 +198,37 @@ export default function AdminDashboard() {
     department: 'General Medicine',
   });
 
-  // FCFS: Generate next queue number
-  const getNextQueueNumber = (): number => {
-    if (appointments.length === 0) return 1;
-    const maxQueue = Math.max(...appointments.map(a => a.queueNumber));
-    return maxQueue + 1;
-  };
+
 
   // Add new appointment (FCFS - auto assigns queue number)
-  const handleAddAppointment = () => {
+  const handleAddAppointment = async () => {
     if (!formData.patientName || !formData.patientId || !formData.time) {
       alert('Please fill in all required fields');
       return;
     }
 
-    const newAppointment: Appointment = {
-      id: `APT-${String(appointments.length + 1).padStart(3, '0')}`,
-      patientName: formData.patientName,
-      patientId: formData.patientId,
-      date: formData.date || new Date().toISOString().split('T')[0],
-      time: formData.time,
-      type: formData.type || 'General Checkup',
-      status: 'scheduled',
-      doctor: formData.doctor || 'Dr. TBD',
-      department: formData.department,
-      queueNumber: getNextQueueNumber(),
-      arrivalTime: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-    };
+    const appDate = formData.date || new Date().toISOString().split('T')[0];
+    const doctorName = formData.doctor || 'Dr. TBD';
 
-    setAppointments(prev => [...prev, newAppointment]);
+    await runStmt(
+      `INSERT INTO appointments (patientId, patientName, patientPhone, patientEmail, doctor, doctorSpecialty, date, time, type, duration, notes, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        formData.patientId,
+        formData.patientName,
+        '+234 800 000 0000',
+        `${formData.patientId.toLowerCase()}@fug.edu.ng`,
+        doctorName,
+        formData.department || 'General Medicine',
+        appDate,
+        formData.time,
+        formData.type || 'General Checkup',
+        30,
+        'Created from Admin Panel',
+        'scheduled'
+      ]
+    );
+
     setIsModalOpen(false);
     setFormData({
       patientName: '',
@@ -299,43 +242,55 @@ export default function AdminDashboard() {
   };
 
   // Handle New Triage submission - UPDATED
-  const handleNewTriage = () => {
-    // Validate required fields
+  const handleNewTriage = async () => {
     if (!newTriageData.patientName || !newTriageData.patientId) {
       alert('Please fill in patient name and ID');
       return;
     }
 
-    // Create a complete vitals object with all required properties
     const vitals = {
-      heartRate: newTriageData.vitals?.heartRate ?? 0,
-      temperature: newTriageData.vitals?.temperature ?? 0,
-      bloodPressure: newTriageData.vitals?.bloodPressure ?? '',
-      oxygenSaturation: newTriageData.vitals?.oxygenSaturation ?? 0,
-      respiratoryRate: newTriageData.vitals?.respiratoryRate ?? 0
+      bp: newTriageData.vitals?.bloodPressure || '120/80',
+      heartRate: newTriageData.vitals?.heartRate ?? 75,
+      temp: newTriageData.vitals?.temperature ?? 36.6,
+      oxygenSat: newTriageData.vitals?.oxygenSaturation ?? 98,
+      respRate: newTriageData.vitals?.respiratoryRate ?? 18
     };
 
-    const newCase: TriageCase = {
-      id: `TRG-${String(triageCases.length + 1).padStart(3, '0')}`,
-      patientName: newTriageData.patientName || '',
-      patientId: newTriageData.patientId || '',
-      timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-      priority: (newTriageData.priority || 'standard') as 'emergency' | 'urgent' | 'standard' | 'low',
-      symptoms: newTriageData.symptoms || [],
-      vitals: vitals,
-      status: (newTriageData.status || 'waiting') as 'waiting' | 'in-assessment' | 'treatment' | 'discharged',
-      department: newTriageData.department || 'Emergency',
-      doctorNeeded: newTriageData.doctorNeeded || '',
-      notes: newTriageData.notes || ''
-    };
+    let severityScore = 1;
+    let priorityLevel = 'GREEN - Non-Urgent';
+    if (newTriageData.priority === 'emergency') {
+      severityScore = 5;
+      priorityLevel = 'RED - Emergency';
+    } else if (newTriageData.priority === 'urgent') {
+      severityScore = 3;
+      priorityLevel = 'YELLOW - Urgent';
+    }
 
-    // Add to triage cases
-    setTriageCases(prev => [newCase, ...prev]);
-    
-    // Close modal
+    const newId = `TRG-${Math.floor(100 + Math.random() * 900)}`;
+    const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+    await runStmt(
+      `INSERT INTO triage_cases (id, patientId, patientName, age, gender, vitalSigns, primaryComplaint, severityScore, priorityLevel, status, assignedTo, triageTime, notes, history)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        newId,
+        newTriageData.patientId,
+        newTriageData.patientName,
+        25,
+        'Male',
+        JSON.stringify(vitals),
+        (newTriageData.symptoms || []).join(', ') || 'Intake assessment',
+        severityScore,
+        priorityLevel,
+        'Active Assessment',
+        newTriageData.doctorNeeded || 'Duty Doctor',
+        timeStr,
+        newTriageData.notes || '',
+        'Created from Admin Panel'
+      ]
+    );
+
     setIsNewTriageModalOpen(false);
-    
-    // Reset form
     setNewTriageData({
       patientName: '',
       patientId: '',
@@ -354,8 +309,7 @@ export default function AdminDashboard() {
       notes: ''
     });
 
-    // Show success message
-    alert('✅ Emergency triage case recorded successfully!');
+    alert('✅ Emergency triage case saved to SQLite successfully!');
   };
 
   // Edit appointment

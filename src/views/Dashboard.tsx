@@ -9,6 +9,7 @@ import {  Activity,  Heart,  AlertTriangle,  UserPlus,  Calendar, TrendingUp, Dr
 } from 'lucide-react';
 
 import brainImage from '../assets/brain.png';
+import { useDb } from '../context/DbContext';
 
 ChartJS.register(
   CategoryScale,
@@ -152,6 +153,7 @@ const LiveVitalMonitor = () => {
 };
 
 export function FUGADashboard() {
+  const { execQuery, runStmt, dbVersion, isDbReady } = useDb();
   const [records, setRecords] = useState<HealthRecord[]>(MOCK_INITIAL_DATA);
   const [analytics, setAnalytics] = useState<AnalyticsState>({ total: 0, avgHeartRate: 0, criticalAlerts: 0 });
   const [formData, setFormData] = useState<HealthRecord>({
@@ -160,6 +162,47 @@ export function FUGADashboard() {
     temperature: 0,
     condition: 'Routine Check'
   });
+
+  useEffect(() => {
+    if (!isDbReady) return;
+    const loadedVitals = execQuery<any>('SELECT * FROM patient_vitals ORDER BY id DESC');
+    const loadedPatients = execQuery<any>('SELECT * FROM patients ORDER BY lastVisit DESC');
+
+    const mapped: HealthRecord[] = [];
+    loadedVitals.forEach((v) => {
+      mapped.push({
+        patientId: v.patientId,
+        heartRate: v.heartRate || 75,
+        temperature: v.temp || 36.6,
+        condition: v.notes || 'Routine Check',
+        timestamp: v.date || new Date().toISOString()
+      });
+    });
+
+    loadedPatients.forEach((p) => {
+      if (!mapped.some(m => m.patientId === p.patientId)) {
+        mapped.push({
+          patientId: p.patientId,
+          heartRate: 75,
+          temperature: 36.6,
+          condition: p.diagnosis || 'Routine Check',
+          timestamp: p.lastVisit || new Date().toISOString()
+        });
+      }
+    });
+
+    if (mapped.length > 0) {
+      setRecords(mapped);
+      calculateAnalytics(mapped);
+      setLiveTrendData({
+        labels: mapped.map(r => r.patientId),
+        heartRateData: mapped.map(r => r.heartRate),
+        temperatureData: mapped.map(r => r.temperature)
+      });
+    } else {
+      calculateAnalytics(MOCK_INITIAL_DATA);
+    }
+  }, [isDbReady, dbVersion]);
   const [liveWaveform, setLiveWaveform] = useState<number[]>(() => {
     // Initialize with a realistic ECG pattern
     const initialWave = Array(100).fill(60);
@@ -353,23 +396,51 @@ export function FUGADashboard() {
   const handleFormSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     if (!formData.patientId || !formData.heartRate || !formData.temperature) return;
-    const newRecord: HealthRecord = {
-      ...formData,
-      timestamp: new Date().toISOString()
-    };
-    const updatedRecords = [newRecord, ...records];
-    setRecords(updatedRecords);
-    calculateAnalytics(updatedRecords);
-    
-    // Also update the live trend data with the new patient
-    setLiveTrendData((prev) => ({
-      labels: [newRecord.patientId, ...prev.labels],
-      heartRateData: [newRecord.heartRate, ...prev.heartRateData],
-      temperatureData: [newRecord.temperature, ...prev.temperatureData]
-    }));
-    
+
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    await runStmt(
+      `INSERT INTO patient_vitals (patientId, date, bp, heartRate, temp, respRate, oxygenSat, weight, bmi, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        formData.patientId.trim(),
+        todayStr,
+        '120/80',
+        formData.heartRate,
+        formData.temperature,
+        16,
+        98,
+        70,
+        22,
+        formData.condition
+      ]
+    );
+
+    await runStmt(
+      `INSERT INTO patients (id, patientId, name, age, gender, phone, email, bloodGroup, allergies, status, admissionDate, lastVisit, roomNumber, primaryDoctor, diagnosis)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(patientId) DO UPDATE SET lastVisit = excluded.lastVisit, diagnosis = excluded.diagnosis`,
+      [
+        `P-${Date.now()}`,
+        formData.patientId.trim(),
+        formData.patientId.trim(),
+        22,
+        'Male',
+        '+234 800 000 0000',
+        `${formData.patientId.trim().toLowerCase()}@fug.edu.ng`,
+        'O+',
+        'None',
+        'Outpatient',
+        todayStr,
+        todayStr,
+        'N/A',
+        'Duty Doctor',
+        formData.condition
+      ]
+    );
+
     setFormData({ patientId: '', heartRate: 0, temperature: 0, condition: 'Routine Check' });
-    alert(`✅ Patient ${newRecord.patientId} recorded successfully!`);
+    alert(`✅ Patient ${formData.patientId} vitals recorded into SQLite successfully!`);
   };
 
   // Use live trend data for the chart

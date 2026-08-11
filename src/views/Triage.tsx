@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useDb } from '../context/DbContext';
 
 interface TriagePatient {
   id: string;
@@ -18,39 +19,43 @@ interface TriagePatient {
 }
 
 export default function Triage() {
-  // Mock Data for Existing Triage Queue
-  const [queue, setQueue] = useState<TriagePatient[]>([
-    {
-      id: "TRG-042",
-      name: "Musa Ibrahim",
-      age: 45,
-      gender: "Male",
-      vitals: { bloodPressure: "145/95", heartRate: 104, temperature: 38.5, spo2: 91 },
-      severity: "Emergent",
-      symptoms: "Acute chest pain, shortness of breath",
-      arrivalTime: "14:05"
-    },
-    {
-      id: "TRG-043",
-      name: "Fatima Aliyu",
-      age: 28,
-      gender: "Female",
-      vitals: { bloodPressure: "120/80", heartRate: 82, temperature: 39.1, spo2: 98 },
-      severity: "Urgent",
-      symptoms: "High grade fever, severe abdominal pain",
-      arrivalTime: "14:15"
-    },
-    {
-      id: "TRG-044",
-      name: "Chidi Okafor",
-      age: 34,
-      gender: "Male",
-      vitals: { bloodPressure: "118/75", heartRate: 72, temperature: 36.8, spo2: 99 },
-      severity: "Non-Urgent",
-      symptoms: "Minor laceration on right forearm",
-      arrivalTime: "14:22"
-    }
-  ]);
+  const { execQuery, runStmt, dbVersion, isDbReady } = useDb();
+  const [queue, setQueue] = useState<TriagePatient[]>([]);
+
+  useEffect(() => {
+    if (!isDbReady) return;
+    const rawCases = execQuery<any>('SELECT * FROM triage_cases ORDER BY triageTime DESC');
+    const mapped: TriagePatient[] = rawCases.map((c) => {
+      let vitalsObj = { bloodPressure: '120/80', heartRate: 80, temperature: 36.6, spo2: 98 };
+      try {
+        if (c.vitalSigns) {
+          const parsed = JSON.parse(c.vitalSigns);
+          vitalsObj = {
+            bloodPressure: parsed.bp || parsed.bloodPressure || '120/80',
+            heartRate: parsed.heartRate || 80,
+            temperature: parsed.temp || parsed.temperature || 36.6,
+            spo2: parsed.oxygenSat || parsed.spo2 || 98
+          };
+        }
+      } catch (e) {}
+
+      let severity: TriagePatient['severity'] = 'Non-Urgent';
+      if (c.priorityLevel?.includes('RED') || c.severityScore >= 4) severity = 'Emergent';
+      else if (c.priorityLevel?.includes('YELLOW') || c.severityScore >= 2) severity = 'Urgent';
+
+      return {
+        id: c.id,
+        name: c.patientName,
+        age: c.age || 30,
+        gender: c.gender || 'Male',
+        vitals: vitalsObj,
+        severity: severity,
+        symptoms: c.primaryComplaint || c.notes || 'Intake assessment',
+        arrivalTime: c.triageTime || 'Just now'
+      };
+    });
+    setQueue(mapped);
+  }, [isDbReady, dbVersion]);
 
   // Form State for New Intake
   const [formData, setFormData] = useState({
@@ -69,31 +74,52 @@ export default function Triage() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name || !formData.age) return;
 
     const now = new Date();
     const timeString = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const newId = `TRG-${Math.floor(100 + Math.random() * 900)}`;
 
-    const newPatient: TriagePatient = {
-      id: `TRG-${Math.floor(100 + Math.random() * 900)}`,
-      name: formData.name,
-      age: parseInt(formData.age),
-      gender: formData.gender,
-      vitals: {
-        bloodPressure: formData.bp || "N/A",
-        heartRate: parseInt(formData.hr) || 0,
-        temperature: parseFloat(formData.temp) || 36.5,
-        spo2: parseInt(formData.spo2) || 98
-      },
-      severity: formData.severity,
-      symptoms: formData.symptoms,
-      arrivalTime: timeString
+    const vitalSignsObj = {
+      bp: formData.bp || 'N/A',
+      heartRate: parseInt(formData.hr) || 0,
+      temp: parseFloat(formData.temp) || 36.5,
+      oxygenSat: parseInt(formData.spo2) || 98
     };
 
-    setQueue([newPatient, ...queue]);
-    
+    let severityScore = 1;
+    let priorityLevel = 'GREEN - Non-Urgent';
+    if (formData.severity === 'Emergent') {
+      severityScore = 5;
+      priorityLevel = 'RED - Emergency';
+    } else if (formData.severity === 'Urgent') {
+      severityScore = 3;
+      priorityLevel = 'YELLOW - Urgent';
+    }
+
+    await runStmt(
+      `INSERT INTO triage_cases (id, patientId, patientName, age, gender, vitalSigns, primaryComplaint, severityScore, priorityLevel, status, assignedTo, triageTime, notes, history)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        newId,
+        `STU-${Math.floor(1000 + Math.random() * 9000)}`,
+        formData.name,
+        parseInt(formData.age),
+        formData.gender,
+        JSON.stringify(vitalSignsObj),
+        formData.symptoms || 'Intake examination',
+        severityScore,
+        priorityLevel,
+        'Active Assessment',
+        'Triage Nurse',
+        timeString,
+        formData.symptoms,
+        'No prior records'
+      ]
+    );
+
     // Reset Form
     setFormData({
       name: '',

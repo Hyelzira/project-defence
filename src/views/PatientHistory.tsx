@@ -30,9 +30,6 @@ import {
   Wind
 } from 'lucide-react';
 
-// Import the global setter from BedManagement
-import { setGlobalHistorySetter } from './BedManagement';
-
 // Extended Health Record interface with additional fields for bed sync
 interface HealthRecord {
   id: string;
@@ -61,153 +58,10 @@ interface HealthRecord {
   respiratoryRate?: number;
 }
 
-// Global state for triage data sync
-let globalTriageData: HealthRecord[] = [];
-let globalSetTriageData: ((data: HealthRecord[]) => void) | null = null;
-
-// Export function to update triage data from admin.tsx
-export const updateTriageHistory = (newRecords: HealthRecord[]) => {
-  globalTriageData = newRecords;
-  if (globalSetTriageData) {
-    globalSetTriageData(newRecords);
-  }
-};
-
-// Sample mock data - includes patients from bed management
-const MOCK_DATA: HealthRecord[] = [
-  // Bed Management Patients
-  { 
-    id: 'bed1', patientId: "U25/HIS/1011", patientName: "John Doe", heartRate: 72, temperature: 36.5, 
-    condition: "Hypertension", department: "General Ward", doctor: "Dr. A. Ibrahim", 
-    bloodPressureSystolic: 135, bloodPressureDiastolic: 85,
-    natureOfEmergency: "Admitted to General Ward - Bed G-102",
-    notes: "Patient admitted on 2026-05-15. Diagnosis: Hypertension. Contact: +234 801 234 5678",
-    timestamp: new Date().toISOString(), status: 'active', bedNumber: 'G-102', ward: 'General Ward', contactNumber: '+234 801 234 5678', diagnosis: 'Hypertension', admissionDate: '2026-05-15'
-  },
-  { 
-    id: 'bed2', patientId: "U22/GEO/1012", patientName: "Jane Smith", heartRate: 110, temperature: 37.2, 
-    condition: "Stroke", department: "ICU", doctor: "Dr. S. Ahmed", 
-    bloodPressureSystolic: 145, bloodPressureDiastolic: 95,
-    natureOfEmergency: "Admitted to ICU - Bed ICU-01",
-    doctorNeeded: "Neurologist", 
-    notes: "Patient admitted on 2026-05-14. Diagnosis: Stroke. Contact: +234 802 345 6789",
-    timestamp: new Date().toISOString(), status: 'active', bedNumber: 'ICU-01', ward: 'ICU', contactNumber: '+234 802 345 6789', diagnosis: 'Stroke', admissionDate: '2026-05-14'
-  },
-  { 
-    id: 'bed3', patientId: "U23/PED/1013", patientName: "Tommy Lee", heartRate: 52, temperature: 38.5, 
-    condition: "Malaria", department: "Pediatric", doctor: "Dr. M. Bello", 
-    bloodPressureSystolic: 105, bloodPressureDiastolic: 65,
-    natureOfEmergency: "Admitted to Pediatric - Bed P-102",
-    notes: "Patient admitted on 2026-05-13. Diagnosis: Malaria. Contact: +234 803 456 7890",
-    timestamp: new Date().toISOString(), status: 'active', bedNumber: 'P-102', ward: 'Pediatric', contactNumber: '+234 803 456 7890', diagnosis: 'Malaria', admissionDate: '2026-05-13'
-  },
-  { 
-    id: 'bed4', patientId: "U23/AEE/1014", patientName: "Mary Johnson", heartRate: 88, temperature: 36.8, 
-    condition: "Pregnancy", department: "Maternity", doctor: "Dr. E. Williams", 
-    bloodPressureSystolic: 120, bloodPressureDiastolic: 78,
-    natureOfEmergency: "Admitted to Maternity - Bed M-101",
-    notes: "Patient admitted on 2026-05-14. Diagnosis: Pregnancy. Contact: +234 804 567 8901",
-    timestamp: new Date().toISOString(), status: 'active', bedNumber: 'M-101', ward: 'Maternity', contactNumber: '+234 804 567 8901', diagnosis: 'Pregnancy', admissionDate: '2026-05-14'
-  },
-  { 
-    id: 'bed5', patientId: "U21/POL/1001", patientName: "Abraham Paul", heartRate: 95, temperature: 37.0, 
-    condition: "Fracture", department: "Emergency", doctor: "Dr. K. Musa", 
-    bloodPressureSystolic: 122, bloodPressureDiastolic: 80,
-    natureOfEmergency: "Admitted to Emergency - Bed E-102",
-    notes: "Patient admitted on 2026-05-15. Diagnosis: Fracture. Contact: +234 805 678 9012",
-    timestamp: new Date().toISOString(), status: 'active', bedNumber: 'E-102', ward: 'Emergency', contactNumber: '+234 805 678 9012', diagnosis: 'Fracture', admissionDate: '2026-05-15'
-  },
-  // Original mock data
-  { 
-    id: '1', patientId: "U21/BIO/1013", patientName: "John Doe", heartRate: 72, temperature: 36.5, 
-    condition: "Normal", department: "General Medicine", doctor: "Dr. A. Ibrahim", 
-    bloodPressureSystolic: 118, bloodPressureDiastolic: 76,
-    timestamp: new Date().toISOString(), status: 'treated'
-  },
-  { 
-    id: '2', patientId: "U25/AEE/1014", patientName: "Jane Smith", heartRate: 110, temperature: 37.2, 
-    condition: "Tachycardia", department: "Cardiology", doctor: "Dr. S. Ahmed", 
-    bloodPressureSystolic: 135, bloodPressureDiastolic: 85, natureOfEmergency: "Severe chest pain",
-    doctorNeeded: "Cardiologist", notes: "Patient requires immediate ECG",
-    timestamp: new Date().toISOString(), status: 'active'
-  },
-  { 
-    id: '3', patientId: "U22/FIS/1015", patientName: "Michael Chen", heartRate: 52, temperature: 36.8, 
-    condition: "Bradycardia", department: "Cardiology", doctor: "Dr. S. Ahmed", 
-    bloodPressureSystolic: 105, bloodPressureDiastolic: 65,
-    timestamp: new Date().toISOString(), status: 'treated'
-  },
-  { 
-    id: '4', patientId: "U20/POL/1016", patientName: "Sarah Williams", heartRate: 88, temperature: 38.5, 
-    condition: "Fever", department: "Infectious Diseases", doctor: "Dr. M. Bello",
-    natureOfEmergency: "High fever with chills", doctorNeeded: "Infectious Disease Specialist",
-    bloodPressureSystolic: 120, bloodPressureDiastolic: 78,
-    timestamp: new Date().toISOString(), status: 'active'
-  },
-  { 
-    id: '5', patientId: "U24/PAD/1017", patientName: "David Brown", heartRate: 95, temperature: 37.0, 
-    condition: "Normal", department: "General Medicine", doctor: "Dr. A. Ibrahim",
-    bloodPressureSystolic: 122, bloodPressureDiastolic: 80,
-    timestamp: new Date().toISOString(), status: 'discharged'
-  },
-  { 
-    id: '6', patientId: "U23/ACC/1018", patientName: "Emily Davis", heartRate: 120, temperature: 39.1, 
-    condition: "Severe Fever", department: "Emergency", doctor: "Dr. K. Musa",
-    natureOfEmergency: "Severe fever with respiratory distress", doctorNeeded: "Emergency Physician",
-    bloodPressureSystolic: 140, bloodPressureDiastolic: 90, notes: "Oxygen saturation low",
-    timestamp: new Date().toISOString(), status: 'active'
-  },
-  { 
-    id: '7', patientId: "U21/ENG/1019", patientName: "Robert Wilson", heartRate: 68, temperature: 36.2, 
-    condition: "Normal", department: "General Medicine", doctor: "Dr. A. Ibrahim",
-    bloodPressureSystolic: 115, bloodPressureDiastolic: 75,
-    timestamp: new Date().toISOString(), status: 'discharged'
-  },
-  { 
-    id: '8', patientId: "U21/BIO/EDU/1020", patientName: "Lisa Anderson", heartRate: 45, temperature: 35.8, 
-    condition: "Hypothermia", department: "Emergency", doctor: "Dr. K. Musa",
-    natureOfEmergency: "Exposure to cold, unconscious", doctorNeeded: "Emergency Physician",
-    bloodPressureSystolic: 90, bloodPressureDiastolic: 60, notes: "Patient unresponsive",
-    timestamp: new Date().toISOString(), status: 'active'
-  },
-];
-
-// Convert TriageCase to HealthRecord format
-const convertTriageToHealthRecord = (triageCase: any): HealthRecord => {
-  // Parse blood pressure from string like "150/95"
-  let systolic: number | undefined;
-  let diastolic: number | undefined;
-  if (triageCase.vitals?.bloodPressure) {
-    const parts = triageCase.vitals.bloodPressure.split('/');
-    if (parts.length === 2) {
-      systolic = parseInt(parts[0]);
-      diastolic = parseInt(parts[1]);
-    }
-  }
-
-  return {
-    id: triageCase.id,
-    patientId: triageCase.patientId,
-    patientName: triageCase.patientName,
-    heartRate: triageCase.vitals?.heartRate || 0,
-    temperature: triageCase.vitals?.temperature || 0,
-    bloodPressureSystolic: systolic,
-    bloodPressureDiastolic: diastolic,
-    condition: triageCase.symptoms?.join(', ') || 'Under Assessment',
-    natureOfEmergency: triageCase.symptoms?.join(', ') || '',
-    doctorNeeded: triageCase.doctorNeeded || '',
-    department: triageCase.department || 'Emergency',
-    notes: triageCase.notes || '',
-    timestamp: new Date().toISOString(),
-    status: triageCase.status === 'discharged' ? 'discharged' : 'active',
-    priority: triageCase.priority,
-    symptoms: triageCase.symptoms,
-    oxygenSaturation: triageCase.vitals?.oxygenSaturation,
-    respiratoryRate: triageCase.vitals?.respiratoryRate
-  };
-};
+import { useDb } from '../context/DbContext';
 
 export function PatientHistory() {
+  const { execQuery, runStmt, dbVersion, isDbReady } = useDb();
   const [records, setRecords] = useState<HealthRecord[]>([]);
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
@@ -235,52 +89,34 @@ export function PatientHistory() {
   
   const itemsPerPage = 6;
 
-  // Register the history setter with BedManagement for cross-component sync
   useEffect(() => {
-    setGlobalHistorySetter(setRecords);
-  }, []);
+    if (!isDbReady) return;
+    const dbPatients = execQuery<any>('SELECT * FROM patients');
+    const mapped: HealthRecord[] = dbPatients.map((p, idx) => ({
+      id: p.id || `P-${idx}`,
+      patientId: p.patientId,
+      patientName: p.name,
+      heartRate: 75,
+      temperature: 36.6,
+      bloodPressureSystolic: 120,
+      bloodPressureDiastolic: 80,
+      condition: p.diagnosis || 'Outpatient',
+      natureOfEmergency: p.status === 'Inpatient' ? `Admitted in ${p.roomNumber || 'Ward'}` : 'Routine Visit',
+      doctorNeeded: p.primaryDoctor,
+      department: p.status === 'Inpatient' ? 'Inpatient Ward' : 'Outpatient',
+      doctor: p.primaryDoctor,
+      notes: `Allergies: ${p.allergies || 'None'}. Blood Group: ${p.bloodGroup || 'Unknown'}. Phone: ${p.phone || 'N/A'}`,
+      timestamp: p.lastVisit || new Date().toISOString(),
+      status: p.status?.toLowerCase() === 'inpatient' ? 'active' : 'treated',
+      contactNumber: p.phone,
+      diagnosis: p.diagnosis,
+      admissionDate: p.admissionDate
+    }));
+    setRecords(mapped);
+    setLoading(false);
+  }, [isDbReady, dbVersion]);
 
-  // Register the triage data setter
-  useEffect(() => {
-    globalSetTriageData = setRecords;
-    return () => {
-      globalSetTriageData = null;
-    };
-  }, []);
 
-  // Simulate API loading with mock data
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      // Check if we have global triage data from admin.tsx
-      if (globalTriageData.length > 0) {
-        setRecords([...globalTriageData, ...MOCK_DATA]);
-      } else {
-        setRecords(MOCK_DATA);
-      }
-      setLoading(false);
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Listen for triage updates from admin.tsx
-  useEffect(() => {
-    const handleTriageUpdate = (event: CustomEvent) => {
-      const newTriageRecords = event.detail;
-      if (newTriageRecords && Array.isArray(newTriageRecords)) {
-        const convertedRecords = newTriageRecords.map(convertTriageToHealthRecord);
-        const updatedRecords = [...convertedRecords, ...MOCK_DATA];
-        setRecords(updatedRecords);
-        globalTriageData = updatedRecords;
-      }
-    };
-
-    // Add event listener for triage updates
-    window.addEventListener('triageUpdate' as any, handleTriageUpdate);
-    
-    return () => {
-      window.removeEventListener('triageUpdate' as any, handleTriageUpdate);
-    };
-  }, []);
 
   const handleSearchChange = (e: ChangeEvent<HTMLInputElement>): void => {
     setSearchTerm(e.target.value);
@@ -332,34 +168,38 @@ export function PatientHistory() {
     ? Math.round(filteredRecords.reduce((acc, r) => acc + r.heartRate, 0) / filteredRecords.length)
     : 0;
 
-  const handleAddRecord = () => {
+  const handleAddRecord = async () => {
     if (!newRecord.patientName || !newRecord.patientId) {
       alert('Please fill in patient name and ID');
       return;
     }
-    
-    const record: HealthRecord = {
-      id: Date.now().toString(),
-      patientId: newRecord.patientId,
-      patientName: newRecord.patientName,
-      heartRate: newRecord.heartRate || 0,
-      temperature: newRecord.temperature || 0,
-      bloodPressureSystolic: newRecord.bloodPressureSystolic,
-      bloodPressureDiastolic: newRecord.bloodPressureDiastolic,
-      condition: newRecord.condition || 'Under Assessment',
-      natureOfEmergency: newRecord.natureOfEmergency,
-      doctorNeeded: newRecord.doctorNeeded,
-      department: newRecord.department || 'Emergency',
-      doctor: newRecord.doctorNeeded ? `Specialist assigned` : 'Pending',
-      notes: newRecord.notes,
-      timestamp: new Date().toISOString(),
-      status: 'active'
-    };
-    
-    const updatedRecords = [record, ...records];
-    setRecords(updatedRecords);
-    globalTriageData = updatedRecords;
-    
+
+    const pId = newRecord.patientId;
+    const pName = newRecord.patientName;
+    const nowStr = new Date().toISOString().split('T')[0];
+
+    await runStmt(
+      `INSERT INTO patients (id, patientId, name, age, gender, phone, email, bloodGroup, allergies, status, admissionDate, lastVisit, roomNumber, primaryDoctor, diagnosis)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        `P-${Date.now()}`,
+        pId,
+        pName,
+        25,
+        'Male',
+        '+234 800 000 0000',
+        `${pId.toLowerCase()}@fug.edu.ng`,
+        'O+',
+        'None',
+        'Outpatient',
+        nowStr,
+        nowStr,
+        'N/A',
+        newRecord.doctorNeeded || 'Duty Doctor',
+        newRecord.condition || 'General Checkup'
+      ]
+    );
+
     setShowAddModal(false);
     setNewRecord({
       patientName: '',
@@ -375,7 +215,7 @@ export function PatientHistory() {
       notes: '',
       status: 'active'
     });
-    alert('✅ Emergency case recorded successfully!');
+    alert('✅ Patient emergency record saved to SQLite successfully!');
   };
 
   const getConditionIcon = (condition: string, isCritical: boolean) => {

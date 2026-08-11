@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus,  ArrowLeft, Search, Filter, Package,   AlertTriangle,   Calendar,   DollarSign,  Edit,  X,  TrendingDown,  Clock
 } from 'lucide-react';
+import { useDb } from '../context/DbContext';
 
 interface Drug {
   id: number;
@@ -16,20 +17,25 @@ interface Drug {
 }
 
 export function PharmacyManagement() {
-  const [drugs, setDrugs] = useState<Drug[]>([
-    { id: 1, name: 'Paracetamol 500mg', category: 'Analgesic', stock: 450, unit: 'tablets', price: 500, expiryDate: '2025-12-31', reorderLevel: 100, manufacturer: 'GSK' },
-    { id: 2, name: 'Amoxicillin 250mg', category: 'Antibiotic', stock: 120, unit: 'capsules', price: 15, expiryDate: '2025-06-30', reorderLevel: 50, manufacturer: 'Pfizer' },
-    { id: 3, name: 'Artemether/Lumefantrine', category: 'Antimalarial', stock: 190, unit: 'tablets', price: 2500, expiryDate: '2028-05-01', reorderLevel: 200, manufacturer: 'Cipla' },
-    { id: 4, name: 'Vitamin C 100mg', category: 'Vitamin', stock: 300, unit: 'tablets', price: 5, expiryDate: '2028-10-31', reorderLevel: 50, manufacturer: 'Bayer' },
-    { id: 5, name: 'ORS Sachet', category: 'Rehydration', stock: 280, unit: 'sachets', price: 200, expiryDate: '2028-03-31', reorderLevel: 40, manufacturer: 'Novartis' },
-    { id: 6, name: 'Ibuprofen 400mg', category: 'Anti-inflammatory', stock: 200, unit: 'tablets', price: 12, expiryDate: '2025-08-31', reorderLevel: 60, manufacturer: 'GSK' },
-    { id: 7, name: 'Fluoxetine 20mg', category: 'Antidepressants', stock: 150, unit: 'tablets', price: 3000, expiryDate: '2028-11-30', reorderLevel: 50, manufacturer: 'Emzor' },
-    { id: 8, name: 'Gabapentin 300mg', category: 'Anticonvulsants', stock: 200, unit: 'tablets', price: 1500, expiryDate: '2028-08-31', reorderLevel: 60, manufacturer: 'Pfizer' },
-    { id: 9, name: 'Amlodipine 5mg', category: 'Antihypertensives', stock: 180, unit: 'tablets', price: 20, expiryDate: '2028-06-30', reorderLevel: 50, manufacturer: 'Pfizer' },
-    { id: 10, name: 'Warfarin 5mg', category: 'Anticoagulants', stock: 100, unit: 'tablets', price: 4000, expiryDate: '2028-09-30', reorderLevel: 30, manufacturer: 'Bayer' },
-    { id: 11, name: 'Oseltamivir 75mg', category: 'Antivirals', stock: 150, unit: 'tablets', price: 800, expiryDate: '2028-12-31', reorderLevel: 50, manufacturer: 'Roche' },
-    { id: 12, name: 'ORS Sachet', category: 'Rehydration', stock: 280, unit: 'sachets', price: 100, expiryDate: '2028-03-31', reorderLevel: 400, manufacturer: 'Roche' },
-  ]);
+  const { execQuery, runStmt, dbVersion, isDbReady } = useDb();
+  const [drugs, setDrugs] = useState<Drug[]>([]);
+
+  useEffect(() => {
+    if (!isDbReady) return;
+    const items = execQuery<any>('SELECT * FROM pharmacy_items');
+    const mapped: Drug[] = items.map((item, idx) => ({
+      id: item.id || idx + 1,
+      name: item.name,
+      category: item.category || 'General',
+      stock: item.stock || 0,
+      unit: item.unit || 'units',
+      price: item.unitPrice || 100,
+      expiryDate: item.expiryDate || '2026-12-31',
+      reorderLevel: item.minStock || 50,
+      manufacturer: item.location || 'Central Pharmacy'
+    }));
+    setDrugs(mapped);
+  }, [isDbReady, dbVersion]);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -73,28 +79,46 @@ export function PharmacyManagement() {
     return { text: 'Long Term', color: 'text-cyan-400 bg-cyan-500/10' };
   };
 
-  const handleAddDrug = () => {
+  const handleAddDrug = async () => {
     if (newDrug.name && newDrug.stock && newDrug.price) {
-      const drug: Drug = {
-        id: drugs.length + 1,
-        name: newDrug.name,
-        category: newDrug.category || 'Other',
-        stock: newDrug.stock,
-        unit: newDrug.unit || 'units',
-        price: newDrug.price,
-        expiryDate: newDrug.expiryDate || '2025-12-31',
-        reorderLevel: newDrug.reorderLevel || 50,
-        manufacturer: newDrug.manufacturer || 'Unknown',
-      };
-      setDrugs([...drugs, drug]);
+      await runStmt(
+        `INSERT INTO pharmacy_items (name, category, stock, minStock, unit, unitPrice, expiryDate, status, location)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          newDrug.name,
+          newDrug.category || 'Other',
+          newDrug.stock,
+          newDrug.reorderLevel || 50,
+          newDrug.unit || 'units',
+          newDrug.price,
+          newDrug.expiryDate || '2026-12-31',
+          'In Stock',
+          newDrug.manufacturer || 'Shelf A'
+        ]
+      );
       setNewDrug({});
       setShowAddForm(false);
     }
   };
 
-  const handleEditDrug = () => {
+  const handleEditDrug = async () => {
     if (editingDrug) {
-      setDrugs(drugs.map(drug => drug.id === editingDrug.id ? editingDrug : drug));
+      await runStmt(
+        `UPDATE pharmacy_items 
+         SET name = ?, category = ?, stock = ?, minStock = ?, unit = ?, unitPrice = ?, expiryDate = ?, location = ?
+         WHERE id = ?`,
+        [
+          editingDrug.name,
+          editingDrug.category,
+          editingDrug.stock,
+          editingDrug.reorderLevel,
+          editingDrug.unit,
+          editingDrug.price,
+          editingDrug.expiryDate,
+          editingDrug.manufacturer,
+          editingDrug.id
+        ]
+      );
       setEditingDrug(null);
     }
   };
