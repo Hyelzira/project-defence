@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   Calendar, Clock, User, Stethoscope, Plus, ArrowLeft, CheckCircle, XCircle, Clock as ClockIcon, 
   Filter, Search, Phone, Mail, AlertCircle, Calendar as CalendarIcon, Users, Activity, Bell, Edit, Save, RefreshCw
 } from 'lucide-react';
+import { useDb } from '../context/DbContext';
 
 interface Appointment {
   id: number;
@@ -39,15 +40,19 @@ interface RescheduledAppointment {
 }
 
 export function Appointments() {
-  const [appointments, setAppointments] = useState<Appointment[]>([
-    { id: 1, patientId: 'STU-001', patientName: 'John Doe', patientPhone: '+234 801 234 5678', patientEmail: 'john.doe@fug.edu.ng', doctor: 'Dr. Sarah Smith', doctorSpecialty: 'Cardiology', date: '2026-06-09', time: '09:00', type: 'General Checkup', duration: 30, notes: 'Routine heart check', status: 'scheduled' },
-    { id: 2, patientId: 'STU-002', patientName: 'Jane Smith', patientPhone: '+234 802 345 6789', patientEmail: 'jane.smith@fug.edu.ng', doctor: 'Dr. Michael Johnson', doctorSpecialty: 'Neurology', date: '2026-06-09', time: '10:30', type: 'Follow-up', duration: 45, notes: 'Migraine follow-up', status: 'scheduled' },
-    { id: 3, patientId: 'STU-003', patientName: 'Mike Brown', patientPhone: '+234 803 456 7890', patientEmail: 'mike.brown@fug.edu.ng', doctor: 'Dr. Sarah Smith', doctorSpecialty: 'Cardiology', date: '2026-06-08', time: '14:00', type: 'Emergency', duration: 60, notes: 'Chest pain evaluation', status: 'completed' },
-    { id: 4, patientId: 'STU-004', patientName: 'Sarah Wilson', patientPhone: '+234 804 567 8901', patientEmail: 'sarah.wilson@fug.edu.ng', doctor: 'Dr. Emily Chen', doctorSpecialty: 'Pediatrics', date: '2026-06-10', time: '11:00', type: 'Vaccination', duration: 20, status: 'scheduled' },
-    { id: 5, patientId: 'STU-005', patientName: 'Robert Taylor', patientPhone: '+234 805 678 9012', patientEmail: 'robert.taylor@fug.edu.ng', doctor: 'Dr. Michael Johnson', doctorSpecialty: 'Neurology', date: '2026-06-09', time: '13:00', type: 'Consultation', duration: 30, status: 'waiting' },
-  ]);
-
+  const { execQuery, runStmt, dbVersion, isDbReady } = useDb();
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [rescheduledAppointments, setRescheduledAppointments] = useState<RescheduledAppointment[]>([]);
+
+  useEffect(() => {
+    if (!isDbReady) return;
+    const loadedApts = execQuery<Appointment>('SELECT * FROM appointments ORDER BY date DESC, time ASC');
+    setAppointments(loadedApts);
+
+    const loadedRescheduled = execQuery<RescheduledAppointment>('SELECT * FROM rescheduled_appointments ORDER BY id DESC');
+    setRescheduledAppointments(loadedRescheduled);
+  }, [isDbReady, dbVersion]);
+
   const [showRescheduledList, setShowRescheduledList] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [showModal, setShowModal] = useState(false);
@@ -109,7 +114,7 @@ export function Appointments() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!formData.patientName || !formData.doctor || !formData.time) {
@@ -117,23 +122,28 @@ export function Appointments() {
       return;
     }
 
-    const newAppointment: Appointment = {
-      id: appointments.length + 1,
-      patientId: `STU-00${appointments.length + 1}`,
-      patientName: formData.patientName,
-      patientPhone: formData.patientPhone,
-      patientEmail: formData.patientEmail,
-      doctor: formData.doctor.startsWith('Dr. ') ? formData.doctor : `Dr. ${formData.doctor}`,
-      doctorSpecialty: formData.doctorSpecialty,
-      date: formData.date,
-      time: formData.time,
-      type: formData.type,
-      duration: formData.duration,
-      notes: formData.notes,
-      status: 'scheduled',
-    };
+    const patientId = `STU-00${appointments.length + 1}`;
+    const doctorName = formData.doctor.startsWith('Dr. ') ? formData.doctor : `Dr. ${formData.doctor}`;
 
-    setAppointments([...appointments, newAppointment]);
+    await runStmt(
+      `INSERT INTO appointments (patientId, patientName, patientPhone, patientEmail, doctor, doctorSpecialty, date, time, type, duration, notes, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        patientId,
+        formData.patientName,
+        formData.patientPhone,
+        formData.patientEmail,
+        doctorName,
+        formData.doctorSpecialty,
+        formData.date,
+        formData.time,
+        formData.type,
+        formData.duration,
+        formData.notes,
+        'scheduled'
+      ]
+    );
+
     setShowModal(false);
     setFormData({
       patientName: '',
@@ -163,57 +173,55 @@ export function Appointments() {
   };
 
   // Handle reschedule confirmation - adds to rescheduled list
-  const handleRescheduleConfirm = () => {
+  const handleRescheduleConfirm = async () => {
     if (selectedAppointment && rescheduleData.date && rescheduleData.time) {
-      // Create rescheduled record
-      const rescheduledRecord: RescheduledAppointment = {
-        id: Date.now(),
-        patientName: selectedAppointment.patientName,
-        patientId: selectedAppointment.patientId,
-        originalDate: selectedAppointment.date,
-        originalTime: selectedAppointment.time,
-        newDate: rescheduleData.date,
-        newTime: rescheduleData.time,
-        doctor: rescheduleData.doctor,
-        type: rescheduleData.type,
-        rescheduledAt: new Date().toLocaleString(),
-        status: 'rescheduled'
-      };
-      
-      setRescheduledAppointments([rescheduledRecord, ...rescheduledAppointments]);
-      
-      // Update the appointment
-      const updatedAppointments = appointments.map(apt => 
-        apt.id === selectedAppointment.id 
-          ? { 
-              ...apt, 
-              date: rescheduleData.date,
-              time: rescheduleData.time,
-              doctor: rescheduleData.doctor,
-              type: rescheduleData.type,
-              notes: rescheduleData.notes,
-              originalDate: selectedAppointment.date,
-              originalTime: selectedAppointment.time,
-              rescheduledAt: new Date().toLocaleString(),
-              status: 'scheduled' as const
-            } 
-          : apt
+      const nowStr = new Date().toLocaleString();
+
+      await runStmt(
+        `INSERT INTO rescheduled_appointments (patientName, patientId, originalDate, originalTime, newDate, newTime, doctor, type, rescheduledAt, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          selectedAppointment.patientName,
+          selectedAppointment.patientId,
+          selectedAppointment.date,
+          selectedAppointment.time,
+          rescheduleData.date,
+          rescheduleData.time,
+          rescheduleData.doctor,
+          rescheduleData.type,
+          nowStr,
+          'rescheduled'
+        ]
       );
-      setAppointments(updatedAppointments);
+      
+      await runStmt(
+        `UPDATE appointments 
+         SET date = ?, time = ?, doctor = ?, type = ?, notes = ?, originalDate = ?, originalTime = ?, rescheduledAt = ?, status = 'scheduled'
+         WHERE id = ?`,
+        [
+          rescheduleData.date,
+          rescheduleData.time,
+          rescheduleData.doctor,
+          rescheduleData.type,
+          rescheduleData.notes,
+          selectedAppointment.date,
+          selectedAppointment.time,
+          nowStr,
+          selectedAppointment.id
+        ]
+      );
+
       setShowRescheduleModal(false);
       setSelectedAppointment(null);
       
-      // Show success message with notification
       alert(`✅ Appointment rescheduled!\n\nPatient: ${selectedAppointment.patientName}\nOriginal: ${selectedAppointment.date} at ${selectedAppointment.time}\nNew: ${rescheduleData.date} at ${rescheduleData.time}`);
     } else {
       alert("Please select a new date and time for rescheduling.");
     }
   };
 
-  const updateAppointmentStatus = (id: number, newStatus: Appointment['status']) => {
-    setAppointments(appointments.map(apt => 
-      apt.id === id ? { ...apt, status: newStatus } : apt
-    ));
+  const updateAppointmentStatus = async (id: number, newStatus: Appointment['status']) => {
+    await runStmt('UPDATE appointments SET status = ? WHERE id = ?', [newStatus, id]);
     setSelectedAppointment(null);
   };
 

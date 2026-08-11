@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {  Phone, Calendar, UserPlus, Edit, Trash2, X, Clock, User, Send, MessageSquare, Eye
 } from 'lucide-react';
+import { useDb } from '../context/DbContext';
 
 interface Staff {
   id: number;
@@ -19,14 +20,26 @@ interface Staff {
 }
 
 export function StaffDirectory() {
-  const [staff, setStaff] = useState<Staff[]>([
-    { id: 1, name: 'Dr. John Smith', role: 'Senior Physician', department: 'General Medicine', phone: '08012345678', email: 'john.smith@gmail.com', shift: 'Day', status: 'off-duty', joinDate: '2020-01-15', specialization: 'Internal Medicine', location: 'Wing A, Floor 2', emergencyContact: '08098765432' },
-    { id: 2, name: 'Dr. Sarah Johnson', role: 'Pediatrician', department: 'Pediatrics', phone: '08023456789', email: 'sarah.johnson@gmail.com', shift: 'Day', status: 'active', joinDate: '2019-06-10', specialization: 'Child Health', location: 'Pediatric Ward', emergencyContact: '08087654321' },
-    { id: 3, name: 'Nurse Mary Williams', role: 'Head Nurse', department: 'Nursing', phone: '08034567890', email: 'marywilliams@gmail.com', shift: 'Night', status: 'active', joinDate: '2018-03-20', specialization: 'Critical Care', location: 'ICU', emergencyContact: '08076543210' },
-    { id: 4, name: 'Dr. James Brown', role: 'Surgeon', department: 'Surgery', phone: '08045678901', email: 'james1brown@gmail.com', shift: 'Rotating', status: 'active', joinDate: '2021-08-05', specialization: 'Orthopedic Surgery', location: 'Surgical Wing', emergencyContact: '08065432109' },
-    { id: 5, name: 'Pharmacist David Lee', role: 'Clinical Pharmacist', department: 'Pharmacy', phone: '08056789012', email: 'davidlee@gmail.com', shift: 'Rotating', status: 'active', joinDate: '2020-11-12', specialization: 'Clinical Pharmacy', location: 'Pharmacy', emergencyContact: '08054321098' },
-    { id: 6, name: 'Surgeon Ambruce Emily', role: 'Nuerosurgeon', department: 'Surgery', phone: '08026429018', email: 'ambruceemily21@gmail.com', shift: 'Day', status: 'active', joinDate: '2020-11-12', specialization: 'Neurosurgery', location: 'Surgical Wing', emergencyContact: '08153330011' },
-  ]);
+  const { execQuery, runStmt, dbVersion, isDbReady } = useDb();
+  const [staff, setStaff] = useState<Staff[]>([]);
+
+  useEffect(() => {
+    if (!isDbReady) return;
+    const rawStaff = execQuery<any>('SELECT * FROM staff');
+    const mapped: Staff[] = rawStaff.map((s, idx) => ({
+      id: idx + 1,
+      name: s.name,
+      role: s.role,
+      department: s.department,
+      phone: s.phone,
+      email: s.email,
+      shift: s.shift || 'Day',
+      status: s.status?.toLowerCase() === 'on duty' || s.status?.toLowerCase() === 'active' ? 'active' : 'off-duty',
+      joinDate: s.joinDate,
+      specialization: s.specialization
+    }));
+    setStaff(mapped);
+  }, [isDbReady, dbVersion]);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRole, setSelectedRole] = useState('all');
@@ -79,28 +92,31 @@ export function StaffDirectory() {
     }
   };
 
-  const handleAddStaff = () => {
+  const handleAddStaff = async () => {
     if (!formData.name || !formData.role || !formData.email) {
       alert('Please fill in all required fields');
       return;
     }
     
-    const newStaff: Staff = {
-      id: staff.length + 1,
-      name: formData.name,
-      role: formData.role,
-      department: formData.department || 'General',
-      phone: formData.phone || '',
-      email: formData.email,
-      shift: formData.shift || 'Day',
-      status: 'active',
-      joinDate: formData.joinDate,
-      specialization: formData.specialization,
-      location: formData.location,
-      emergencyContact: formData.emergencyContact
-    };
-    
-    setStaff([...staff, newStaff]);
+    const staffId = `STF-${Math.floor(100 + Math.random() * 900)}`;
+
+    await runStmt(
+      `INSERT INTO staff (id, name, role, department, email, phone, status, shift, specialization, joinDate)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        staffId,
+        formData.name,
+        formData.role,
+        formData.department || 'General Medicine',
+        formData.email,
+        formData.phone || '+234 800 000 0000',
+        'On Duty',
+        formData.shift || 'Day Shift',
+        formData.specialization || formData.role,
+        formData.joinDate || new Date().toISOString().split('T')[0]
+      ]
+    );
+
     setShowAddModal(false);
     setFormData({
       name: '',
@@ -115,30 +131,39 @@ export function StaffDirectory() {
       location: '',
       emergencyContact: ''
     });
-    alert('Staff member added successfully');
+    alert('Staff member added to SQLite successfully');
   };
 
-  const handleEditStaff = () => {
+  const handleEditStaff = async () => {
     if (!selectedStaff || !formData.name) return;
     
-    const updatedStaff = staff.map(s => 
-      s.id === selectedStaff.id 
-        ? { ...s, ...formData }
-        : s
+    await runStmt(
+      `UPDATE staff 
+       SET name = ?, role = ?, department = ?, phone = ?, email = ?, shift = ?, specialization = ?
+       WHERE email = ? OR name = ?`,
+      [
+        formData.name,
+        formData.role || selectedStaff.role,
+        formData.department || selectedStaff.department,
+        formData.phone || selectedStaff.phone,
+        formData.email || selectedStaff.email,
+        formData.shift || selectedStaff.shift,
+        formData.specialization || selectedStaff.specialization,
+        selectedStaff.email,
+        selectedStaff.name
+      ]
     );
-    setStaff(updatedStaff);
+
     setShowEditModal(false);
     setSelectedStaff(null);
-    alert('Staff information updated');
+    alert('Staff information updated in SQLite');
   };
 
-  const handleDeleteStaff = () => {
+  const handleDeleteStaff = async () => {
     if (!selectedStaff) return;
-    const updatedStaff = staff.filter(s => s.id !== selectedStaff.id);
-    setStaff(updatedStaff);
+    await runStmt('DELETE FROM staff WHERE email = ? OR name = ?', [selectedStaff.email, selectedStaff.name]);
     setShowDeleteConfirm(false);
-    setSelectedStaff(null);
-    alert(`${selectedStaff.name} has been removed from the directory`);
+    alert('Staff member removed from SQLite');
   };
 
   const handleUpdateStatus = () => {

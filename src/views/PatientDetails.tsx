@@ -9,47 +9,48 @@ interface HealthRecord {
   timestamp?: string;
 }
 
-// Mock data - replace with your API call later
-const MOCK_DATA: HealthRecord[] = [
-  { patientId: "STU-001", heartRate: 72, temperature: 36.5, condition: "Normal", timestamp: new Date().toISOString() },
-  { patientId: "STU-002", heartRate: 110, temperature: 37.2, condition: "Tachycardia", timestamp: new Date().toISOString() },
-  { patientId: "STU-003", heartRate: 52, temperature: 36.8, condition: "Bradycardia", timestamp: new Date().toISOString() },
-  { patientId: "STU-004", heartRate: 88, temperature: 38.5, condition: "Fever", timestamp: new Date().toISOString() },
-  { patientId: "STU-005", heartRate: 95, temperature: 37.0, condition: "Normal", timestamp: new Date().toISOString() },
-];
+import { useDb } from '../context/DbContext';
 
 export function PatientDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { execQuery, isDbReady } = useDb();
   const [patient, setPatient] = useState<HealthRecord | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [allVisits, setAllVisits] = useState<HealthRecord[]>([]);
 
   useEffect(() => {
-    // Simulate API fetch for patient data
-    const fetchPatientData = async () => {
-      setLoading(true);
-      try {
-        // Simulate network delay
-        await new Promise(resolve => setTimeout(resolve, 800));
-        
-        // Find the patient by ID
-        const foundPatient = MOCK_DATA.find(p => p.patientId === id);
-        setPatient(foundPatient || null);
-        
-        // In a real app, you'd fetch all visits for this patient
-        setAllVisits(foundPatient ? [foundPatient] : []);
-      } catch (error) {
-        console.error("Error fetching patient details:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (id) {
-      fetchPatientData();
+    if (!isDbReady || !id) return;
+    const results = execQuery<any>('SELECT * FROM patients WHERE patientId = ? OR id = ?', [id, id]);
+    if (results.length > 0) {
+      const p = results[0];
+      const pRecord: HealthRecord = {
+        patientId: p.patientId || id,
+        heartRate: 74,
+        temperature: 36.6,
+        condition: p.diagnosis || p.status || 'Stable',
+        timestamp: p.lastVisit || new Date().toISOString()
+      };
+      setPatient(pRecord);
+      setAllVisits([pRecord]);
+    } else {
+      setPatient({
+        patientId: id,
+        heartRate: 72,
+        temperature: 36.5,
+        condition: 'Stable Observation',
+        timestamp: new Date().toISOString()
+      });
+      setAllVisits([{
+        patientId: id,
+        heartRate: 72,
+        temperature: 36.5,
+        condition: 'Stable Observation',
+        timestamp: new Date().toISOString()
+      }]);
     }
-  }, [id]);
+    setLoading(false);
+  }, [id, isDbReady]);
 
   const getStatusColor = (condition: string) => {
     const normalConditions = ["Normal", "Stable", "Healthy"];

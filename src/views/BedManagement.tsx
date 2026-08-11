@@ -105,8 +105,11 @@ export const updatePatientInHistory = (patientId: string, updates: Partial<Healt
   );
 };
 
+import { useDb } from '../context/DbContext';
+
 export function BedManagement() {
   const navigate = useNavigate();
+  const { execQuery, runStmt, dbVersion, isDbReady } = useDb();
   const [beds, setBeds] = useState<Bed[]>([]);
   const [selectedWard, setSelectedWard] = useState<string>('All');
   const [loading, setLoading] = useState(true);
@@ -131,40 +134,23 @@ export function BedManagement() {
     contactNumber: ''
   });
 
-  // Mock data - initial bed data
-  const initialBeds: Bed[] = [
-    { id: 1, ward: 'General Ward', bedNumber: 'G-101', status: 'available' },
-    { id: 2, ward: 'General Ward', bedNumber: 'G-102', status: 'occupied', patientId: 'U25/HIS/1011', patientName: 'John Doe', admissionDate: '2026-05-15', diagnosis: 'Hypertension', contactNumber: '+234 801 234 5678' },
-    { id: 3, ward: 'General Ward', bedNumber: 'G-103', status: 'maintenance' },
-    { id: 4, ward: 'ICU', bedNumber: 'ICU-01', status: 'occupied', patientId: 'U22/GEO/1012', patientName: 'Jane Smith', admissionDate: '2026-05-14', diagnosis: 'Stroke', contactNumber: '+234 802 345 6789' },
-    { id: 5, ward: 'ICU', bedNumber: 'ICU-02', status: 'available' },
-    { id: 6, ward: 'Pediatric', bedNumber: 'P-101', status: 'available' },
-    { id: 7, ward: 'Pediatric', bedNumber: 'P-102', status: 'occupied', patientId: 'U23/PED/1013', patientName: 'Tommy Lee', admissionDate: '2026-05-13', diagnosis: 'Malaria', contactNumber: '+234 803 456 7890' },
-    { id: 8, ward: 'Maternity', bedNumber: 'M-101', status: 'occupied', patientId: 'U23/AEE/1014', patientName: 'Mary Johnson', admissionDate: '2026-05-14', diagnosis: 'Pregnancy', contactNumber: '+234 804 567 8901' },
-    { id: 9, ward: 'Maternity', bedNumber: 'M-102', status: 'available' },
-    { id: 10, ward: 'Emergency', bedNumber: 'E-101', status: 'available' },
-    { id: 11, ward: 'Emergency', bedNumber: 'E-102', status: 'occupied', patientId: 'U21/POL/1001', patientName: 'Abraham Paul', admissionDate: '2026-05-15', diagnosis: 'Fracture', contactNumber: '+234 805 678 9012' },
-  ];
-
-  // Add initial patients to history on load
   useEffect(() => {
-    setBeds(initialBeds);
+    if (!isDbReady) return;
+    const rawBeds = execQuery<any>('SELECT * FROM beds');
+    const mappedBeds: Bed[] = rawBeds.map((b, idx) => ({
+      id: idx + 1,
+      ward: b.ward,
+      bedNumber: b.number,
+      status: b.status.toLowerCase() as any,
+      patientId: b.patientId || undefined,
+      patientName: b.patientName || undefined,
+      admissionDate: b.admissionDate || undefined,
+      diagnosis: b.notes || undefined,
+      contactNumber: undefined
+    }));
+    setBeds(mappedBeds);
     setLoading(false);
-    
-    // Add existing occupied beds to history if they're not already there
-    const occupiedPatients = initialBeds.filter(bed => bed.status === 'occupied' && bed.patientId);
-    occupiedPatients.forEach(patient => {
-      addPatientToHistory({
-        patientId: patient.patientId!,
-        patientName: patient.patientName!,
-        bedNumber: patient.bedNumber,
-        ward: patient.ward,
-        diagnosis: patient.diagnosis,
-        contactNumber: patient.contactNumber,
-        admissionDate: patient.admissionDate
-      });
-    });
-  }, []);
+  }, [isDbReady, dbVersion]);
 
   const wards: Ward[] = [
     { name: 'General Ward', totalBeds: 50, icon: '🏥' },
@@ -230,7 +216,7 @@ export function BedManagement() {
   };
 
   // Handle assign patient submission for specific bed
-  const handleAssignPatient = () => {
+  const handleAssignPatient = async () => {
     if (!selectedBed) return;
     
     if (!patientForm.patientId || !patientForm.patientName) {
@@ -238,40 +224,43 @@ export function BedManagement() {
       return;
     }
 
-    const updatedBeds = beds.map(bed => 
-      bed.id === selectedBed.id 
-        ? {
-            ...bed,
-            status: 'occupied' as const,
-            patientId: patientForm.patientId,
-            patientName: patientForm.patientName,
-            admissionDate: patientForm.admissionDate,
-            diagnosis: patientForm.diagnosis,
-            contactNumber: patientForm.contactNumber
-          }
-        : bed
+    await runStmt(
+      `UPDATE beds 
+       SET status = 'Occupied', patientName = ?, patientId = ?, admissionDate = ?, notes = ?
+       WHERE number = ? AND ward = ?`,
+      [
+        patientForm.patientName,
+        patientForm.patientId,
+        patientForm.admissionDate,
+        patientForm.diagnosis,
+        selectedBed.bedNumber,
+        selectedBed.ward
+      ]
     );
-    
-    setBeds(updatedBeds);
-    
-    // Add to patient history
-    addPatientToHistory({
-      patientId: patientForm.patientId,
-      patientName: patientForm.patientName,
-      bedNumber: selectedBed.bedNumber,
-      ward: selectedBed.ward,
-      diagnosis: patientForm.diagnosis,
-      contactNumber: patientForm.contactNumber,
-      admissionDate: patientForm.admissionDate
-    });
-    
+
+    await runStmt(
+      `INSERT INTO bed_allocations (id, bedId, bedNumber, ward, patientName, patientId, action, timestamp, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        `ALLOC-${Date.now()}`,
+        `BED-${selectedBed.id}`,
+        selectedBed.bedNumber,
+        selectedBed.ward,
+        patientForm.patientName,
+        patientForm.patientId,
+        'Admitted',
+        new Date().toLocaleString(),
+        patientForm.diagnosis || 'Bed assigned'
+      ]
+    );
+
     setIsAssignModalOpen(false);
     setSelectedBed(null);
-    alert(`✅ Patient ${patientForm.patientName} assigned to Bed ${selectedBed.bedNumber} successfully!\n\n📋 Patient has been added to Medical History records.`);
+    alert(`✅ Patient ${patientForm.patientName} assigned to Bed ${selectedBed.bedNumber} successfully!\n\n📋 Patient has been saved to SQLite records.`);
   };
 
   // Handle assign patient to first available bed in ward
-  const handleAssignToWard = () => {
+  const handleAssignToWard = async () => {
     const availableBeds = getAvailableBedsInWard(selectedWardForAssign);
     
     if (availableBeds.length === 0) {
@@ -287,39 +276,42 @@ export function BedManagement() {
     
     const targetBed = availableBeds[0];
     
-    const updatedBeds = beds.map(bed => 
-      bed.id === targetBed.id 
-        ? {
-            ...bed,
-            status: 'occupied' as const,
-            patientId: patientForm.patientId,
-            patientName: patientForm.patientName,
-            admissionDate: patientForm.admissionDate,
-            diagnosis: patientForm.diagnosis,
-            contactNumber: patientForm.contactNumber
-          }
-        : bed
+    await runStmt(
+      `UPDATE beds 
+       SET status = 'Occupied', patientName = ?, patientId = ?, admissionDate = ?, notes = ?
+       WHERE number = ? AND ward = ?`,
+      [
+        patientForm.patientName,
+        patientForm.patientId,
+        patientForm.admissionDate,
+        patientForm.diagnosis,
+        targetBed.bedNumber,
+        selectedWardForAssign
+      ]
+    );
+
+    await runStmt(
+      `INSERT INTO bed_allocations (id, bedId, bedNumber, ward, patientName, patientId, action, timestamp, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        `ALLOC-${Date.now()}`,
+        `BED-${targetBed.id}`,
+        targetBed.bedNumber,
+        selectedWardForAssign,
+        patientForm.patientName,
+        patientForm.patientId,
+        'Admitted',
+        new Date().toLocaleString(),
+        patientForm.diagnosis || 'Bed assigned'
+      ]
     );
     
-    setBeds(updatedBeds);
-    
-    // Add to patient history
-    addPatientToHistory({
-      patientId: patientForm.patientId,
-      patientName: patientForm.patientName,
-      bedNumber: targetBed.bedNumber,
-      ward: selectedWardForAssign,
-      diagnosis: patientForm.diagnosis,
-      contactNumber: patientForm.contactNumber,
-      admissionDate: patientForm.admissionDate
-    });
-    
     setIsWardAssignModalOpen(false);
-    alert(`✅ Patient ${patientForm.patientName} assigned to Bed ${targetBed.bedNumber} (${selectedWardForAssign}) successfully!\n\n📋 Patient has been added to Medical History records.`);
+    alert(`✅ Patient ${patientForm.patientName} assigned to Bed ${targetBed.bedNumber} (${selectedWardForAssign}) successfully!\n\n📋 Patient has been saved to SQLite records.`);
   };
 
   // Handle edit patient submission - updates both bed and history
-  const handleEditPatient = () => {
+  const handleEditPatient = async () => {
     if (!editingBed) return;
     
     if (!patientForm.patientName) {
@@ -327,60 +319,51 @@ export function BedManagement() {
       return;
     }
 
-    const updatedBeds = beds.map(bed => 
-      bed.id === editingBed.id 
-        ? {
-            ...bed,
-            patientName: patientForm.patientName,
-            admissionDate: patientForm.admissionDate,
-            diagnosis: patientForm.diagnosis,
-            contactNumber: patientForm.contactNumber
-          }
-        : bed
+    await runStmt(
+      `UPDATE beds 
+       SET patientName = ?, admissionDate = ?, notes = ?
+       WHERE number = ? AND ward = ?`,
+      [
+        patientForm.patientName,
+        patientForm.admissionDate,
+        patientForm.diagnosis,
+        editingBed.bedNumber,
+        editingBed.ward
+      ]
     );
-    
-    setBeds(updatedBeds);
-    
-    // Update in patient history
-    updatePatientInHistory(editingBed.patientId || '', {
-      patientName: patientForm.patientName,
-      diagnosis: patientForm.diagnosis,
-      contactNumber: patientForm.contactNumber,
-      admissionDate: patientForm.admissionDate,
-      notes: `Updated on ${new Date().toLocaleString()}. Diagnosis: ${patientForm.diagnosis}`
-    });
     
     setIsEditModalOpen(false);
     setEditingBed(null);
-    alert(`✅ Patient information updated successfully!\n\n📋 Changes have been synced to Medical History records.`);
+    alert(`✅ Patient information updated successfully!\n\n📋 Changes have been synced to SQLite records.`);
   };
 
   // Handle discharge patient - also updates history status
-  const handleDischarge = (bedId: number) => {
+  const handleDischarge = async (bedId: number) => {
     const bedToDischarge = beds.find(b => b.id === bedId);
     if (confirm(`⚠️ Are you sure you want to discharge ${bedToDischarge?.patientName}? This will free up the bed.`)) {
-      const updatedBeds = beds.map(bed => 
-        bed.id === bedId 
-          ? {
-              ...bed,
-              status: 'available' as const,
-              patientId: undefined,
-              patientName: undefined,
-              admissionDate: undefined,
-              diagnosis: undefined,
-              contactNumber: undefined,
-              historyRecordId: undefined
-            }
-          : bed
-      );
-      setBeds(updatedBeds);
-      
-      // Update history record status to discharged
-      if (bedToDischarge?.patientId) {
-        updatePatientInHistory(bedToDischarge.patientId, {
-          status: 'discharged',
-          notes: `Discharged on ${new Date().toLocaleDateString()} from ${bedToDischarge.ward} - Bed ${bedToDischarge.bedNumber}`
-        });
+      if (bedToDischarge) {
+        await runStmt(
+          `UPDATE beds 
+           SET status = 'Available', patientName = NULL, patientId = NULL, admissionDate = NULL, notes = NULL
+           WHERE number = ? AND ward = ?`,
+          [bedToDischarge.bedNumber, bedToDischarge.ward]
+        );
+
+        await runStmt(
+          `INSERT INTO bed_allocations (id, bedId, bedNumber, ward, patientName, patientId, action, timestamp, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            `ALLOC-${Date.now()}`,
+            `BED-${bedToDischarge.id}`,
+            bedToDischarge.bedNumber,
+            bedToDischarge.ward,
+            bedToDischarge.patientName || 'Unknown',
+            bedToDischarge.patientId || 'Unknown',
+            'Discharged',
+            new Date().toLocaleString(),
+            'Patient Discharged'
+          ]
+        );
       }
       
       alert(`✅ ${bedToDischarge?.patientName} discharged successfully. Bed is now available.\n\n📋 Patient record has been updated in Medical History.`);

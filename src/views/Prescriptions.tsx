@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   Plus, 
@@ -16,6 +16,7 @@ import {
   Trash2,
   MinusCircle
 } from 'lucide-react';
+import { useDb } from '../context/DbContext';
 
 interface Drug {
   name: string;
@@ -43,25 +44,45 @@ interface PendingItem {
 }
 
 export function Prescriptions() {
-  const [prescriptions, setPrescriptions] = useState<Prescription[]>([
-    {
-      id: 1, patientId: 'STU-001', patientName: 'John Doe', doctor: 'Dr. Smith',
-      date: '2024-01-10', status: 'active',
-      drugs: [{ name: 'Paracetamol 500mg', dosage: '2x daily', duration: '5 days' }]
-    },
-    {
-      id: 2, patientId: 'STU-002', patientName: 'Jane Smith', doctor: 'Dr. Johnson',
-      date: '2024-01-12', status: 'dispensed',
-      drugs: [{ name: 'Amoxicillin 250mg', dosage: '3x daily', duration: '7 days' }]
-    },
-  ]);
-
+  const { execQuery, runStmt, dbVersion, isDbReady } = useDb();
+  const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([
     { id: 'P-101', patient: 'Alice Williams', drug: 'Ibuprofen 400mg', details: '1x daily after food', status: 'pending' },
     { id: 'P-102', patient: 'Michael Chang', drug: 'Metformin 500mg', details: '2x daily with meals', status: 'pending' },
     { id: 'P-103', patient: 'Sarah Connor', drug: 'Lisinopril 10mg', details: '1x daily in the morning', status: 'pending' },
     { id: 'P-104', patient: 'David Miller', drug: 'Atorvastatin 20mg', details: '1x daily at bedtime', status: 'pending' },
   ]);
+
+  useEffect(() => {
+    if (!isDbReady) return;
+    const rawRx = execQuery<any>('SELECT * FROM prescriptions ORDER BY date DESC');
+    const mapped: Prescription[] = rawRx.map((rx, idx) => {
+      let parsedDrugs: Drug[] = [{ name: 'Paracetamol 500mg', dosage: '1 tablet', duration: '3 days' }];
+      try {
+        if (rx.items) {
+          const itemsObj = JSON.parse(rx.items);
+          if (Array.isArray(itemsObj)) {
+            parsedDrugs = itemsObj.map((i) => ({
+              name: i.name || 'Medication',
+              dosage: i.dosage || i.frequency || '1x daily',
+              duration: i.duration || '5 days'
+            }));
+          }
+        }
+      } catch (e) {}
+
+      return {
+        id: idx + 1,
+        patientId: rx.patientId,
+        patientName: rx.patientName,
+        doctor: rx.doctor,
+        date: rx.date,
+        drugs: parsedDrugs,
+        status: rx.status?.toLowerCase() === 'dispensed' ? 'dispensed' : 'active'
+      };
+    });
+    setPrescriptions(mapped);
+  }, [isDbReady, dbVersion]);
 
   const [selectedPrescription, setSelectedPrescription] = useState<Prescription | null>(null);
   const [showPendingModal, setShowPendingModal] = useState(false);
@@ -99,30 +120,28 @@ export function Prescriptions() {
     setNewPrescription({ ...newPrescription, drugs: updatedDrugs });
   };
 
-  const handleAddPrescription = () => {
+  const handleAddPrescription = async () => {
     if (newPrescription.patientName && newPrescription.doctor && newPrescription.drugs?.length) {
-      const prescription: Prescription = {
-        id: prescriptions.length + 1,
-        patientId: newPrescription.patientId || `STU-${Math.floor(Math.random() * 1000)}`,
-        patientName: newPrescription.patientName,
-        doctor: newPrescription.doctor,
-        date: new Date().toISOString().split('T')[0],
-        drugs: newPrescription.drugs.filter(d => d.name),
-        status: 'active'
-      };
-      setPrescriptions([...prescriptions, prescription]);
-      
-      // Also add to pending items
-      prescription.drugs.forEach(drug => {
-        setPendingItems([...pendingItems, {
-          id: `P-${Math.floor(Math.random() * 1000)}`,
-          patient: prescription.patientName,
-          drug: drug.name,
-          details: `${drug.dosage} | ${drug.duration}`,
-          prescriptionId: prescription.id,
-          status: 'pending'
-        }]);
-      });
+      const rxId = `RX-${Date.now()}`;
+      const pId = newPrescription.patientId || `STU-${Math.floor(100 + Math.random() * 900)}`;
+      const dateStr = new Date().toISOString().split('T')[0];
+      const validDrugs = newPrescription.drugs.filter(d => d.name);
+
+      await runStmt(
+        `INSERT INTO prescriptions (id, patientId, patientName, doctor, date, diagnosis, items, status, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          rxId,
+          pId,
+          newPrescription.patientName,
+          newPrescription.doctor,
+          dateStr,
+          'Clinical Prescription',
+          JSON.stringify(validDrugs),
+          'Pending',
+          'Prescribed from portal'
+        ]
+      );
       
       setNewPrescription({ drugs: [{ name: '', dosage: '', duration: '' }] });
       setShowAddModal(false);

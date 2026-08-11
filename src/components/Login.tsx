@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import universityLogo from '../assets/no bg logo.jpeg';
+import { useDb } from '../context/DbContext';
 
 interface LoginProps {
   onLoginSuccess: () => void;
 }
 
 export function Login({ onLoginSuccess }: LoginProps) {
+  const { execQuery, runStmt } = useDb();
   const [isRegistering, setIsRegistering] = useState(false);
 
   // Form Fields
@@ -24,15 +26,10 @@ export function Login({ onLoginSuccess }: LoginProps) {
   
   const navigate = useNavigate();
 
-  // ----------------------------------------------------------------
+  // --------------------------------------------------------------
   // ADMIN MASTER PASSWORD (6 CHARACTERS UNIQUE)
-  // ----------------------------------------------------------------
-  const ADMIN_PASSWORD = 'ADMIN2026'; // Exactly 6 characters - CHANGE THIS TO YOUR PREFERRED 6-CHAR PASSWORD
-
-  // Registered users storage
-  const [registeredUsers, setRegisteredUsers] = useState<Array<{email: string, pass: string}>>([
-    { email: 'U22/CPS/1096@gmail.com', pass: '123456789' } 
-  ]);
+  // --------------------------------------------------------------
+  const ADMIN_PASSWORD = 'ADMIN2026';
 
   // Handle Login Form Submission
   const handleLogin = async (e: FormEvent) => {
@@ -45,27 +42,24 @@ export function Login({ onLoginSuccess }: LoginProps) {
         throw new Error('Please fill in all medical portal credentials.');
       }
 
-      // --------------------------------------------------------------
-      // CHECK FOR ADMIN PASSWORD FIRST
-      // --------------------------------------------------------------
+      // Check Admin Password First
       if (password === ADMIN_PASSWORD) {
-        // Admin login successful - redirect to admin portal
         console.log('✅ Admin authenticated successfully');
         onLoginSuccess(); 
-        navigate('/admin'); // Redirect to admin page
+        navigate('/admin');
         setIsLoading(false);
-        return; // Exit the function early
+        return;
       }
 
-      // Mocking network latency delay for regular users
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await new Promise((resolve) => setTimeout(resolve, 600));
 
-      // Validate credentials against our array database
-      const userExists = registeredUsers.find(
-        (user) => user.email.toLowerCase() === email.toLowerCase().trim() && user.pass === password
+      // Query user in SQLite database
+      const matched = execQuery<{ email: string; pass: string }>(
+        'SELECT email, pass FROM users WHERE LOWER(email) = LOWER(?) AND pass = ?',
+        [email.trim(), password]
       );
 
-      if (!userExists) {
+      if (matched.length === 0) {
         throw new Error('Invalid email or password. Use your assigned or registered FUGA credentials.');
       }
 
@@ -99,14 +93,22 @@ export function Login({ onLoginSuccess }: LoginProps) {
         throw new Error('For institutional security, passwords must be at least 6 characters long.');
       }
 
-      const matchExists = registeredUsers.some(user => user.email.toLowerCase() === email.toLowerCase().trim());
-      if (matchExists) {
+      const existingUsers = execQuery<{ email: string }>(
+        'SELECT email FROM users WHERE LOWER(email) = LOWER(?)',
+        [email.trim()]
+      );
+
+      if (existingUsers.length > 0) {
         throw new Error('This email address is already registered to an active staff terminal record.');
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 1800));
+      await new Promise((resolve) => setTimeout(resolve, 600));
 
-      setRegisteredUsers(prev => [...prev, { email: email.trim(), pass: password }]);
+      // Save user to SQLite
+      await runStmt(
+        'INSERT INTO users (email, pass, fullName, staffId, role) VALUES (?, ?, ?, ?, ?)',
+        [email.trim(), password, fullName.trim(), staffId.trim(), 'staff']
+      );
 
       setSuccessMessage('Staff Account Provisioned Successfully! You can now log in.');
       
