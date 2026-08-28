@@ -1,33 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  Search, 
-  ArrowLeft, 
-  Database, 
-  AlertTriangle, 
-  Activity, 
-  Download,
-  Filter,
-  ChevronLeft,
-  ChevronRight,
-  TrendingUp,
-  TrendingDown,
-  User,
-  Thermometer,
-  Heart,
-  Clock,
-  FileText,
-  Printer,
-  Eye,
-  Plus,
-  X,
-  Stethoscope,
-  Ambulance,
-  Calendar as CalendarIcon,
-  MessageSquare,
-  Shield,
-  Wind
+import {  Search,  ArrowLeft,  Database,  AlertTriangle,  Activity, Download, Filter, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, User, Thermometer, Heart, Clock, FileText, Printer, Eye, Plus, X, Stethoscope, Ambulance, Calendar as CalendarIcon, MessageSquare, Shield, Wind, Edit, Save, ChevronDown
 } from 'lucide-react';
 
 // Extended Health Record interface with additional fields for bed sync
@@ -72,6 +46,12 @@ export function PatientHistory() {
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
   const [showViewModal, setShowViewModal] = useState<boolean>(false);
   const [selectedRecord, setSelectedRecord] = useState<HealthRecord | null>(null);
+  const [isEditing, setIsEditing] = useState<boolean>(false);
+  const [editRecord, setEditRecord] = useState<Partial<HealthRecord>>({});
+  const [showExportDropdown, setShowExportDropdown] = useState<boolean>(false);
+  const [showDownloadDropdown, setShowDownloadDropdown] = useState<boolean>(false);
+  const exportDropdownRef = useRef<HTMLDivElement>(null);
+  const downloadDropdownRef = useRef<HTMLDivElement>(null);
   const [newRecord, setNewRecord] = useState<Partial<HealthRecord>>({
     patientName: '',
     patientId: '',
@@ -116,7 +96,19 @@ export function PatientHistory() {
     setLoading(false);
   }, [isDbReady, dbVersion]);
 
-
+  // Close dropdowns when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (exportDropdownRef.current && !exportDropdownRef.current.contains(event.target as Node)) {
+        setShowExportDropdown(false);
+      }
+      if (downloadDropdownRef.current && !downloadDropdownRef.current.contains(event.target as Node)) {
+        setShowDownloadDropdown(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleSearchChange = (e: ChangeEvent<HTMLInputElement>): void => {
     setSearchTerm(e.target.value);
@@ -168,6 +160,338 @@ export function PatientHistory() {
     ? Math.round(filteredRecords.reduce((acc, r) => acc + r.heartRate, 0) / filteredRecords.length)
     : 0;
 
+  // Export Functions
+  const handleExport = (format: 'csv' | 'json' | 'pdf' | 'excel') => {
+    const data = filteredRecords.map(record => ({
+      'Patient ID': record.patientId,
+      'Patient Name': record.patientName,
+      'Heart Rate (BPM)': record.heartRate,
+      'Temperature (°C)': record.temperature,
+      'Blood Pressure': record.bloodPressureSystolic ? `${record.bloodPressureSystolic}/${record.bloodPressureDiastolic}` : 'N/A',
+      'Condition': record.condition,
+      'Emergency': record.natureOfEmergency || 'N/A',
+      'Department': record.department || 'General',
+      'Doctor': record.doctor || 'Pending',
+      'Status': record.status || 'Treated',
+      'Bed Number': record.bedNumber || 'N/A',
+      'Ward': record.ward || 'N/A',
+      'Date': record.timestamp ? new Date(record.timestamp).toLocaleDateString() : 'N/A'
+    }));
+
+    switch (format) {
+      case 'csv':
+        exportCSV(data);
+        break;
+      case 'json':
+        exportJSON(data);
+        break;
+      case 'pdf':
+        exportPDF(data);
+        break;
+      case 'excel':
+        exportExcel(data);
+        break;
+    }
+    setShowExportDropdown(false);
+  };
+
+  const exportCSV = (data: any[]) => {
+    if (data.length === 0) {
+      alert('No records to export');
+      return;
+    }
+    const headers = Object.keys(data[0]);
+    const csvContent = [
+      headers.join(','),
+      ...data.map(row => headers.map(header => {
+        const value = String(row[header] || '');
+        return `"${value.replace(/"/g, '""')}"`;
+      }).join(','))
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.setAttribute('download', `patient_records_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const exportJSON = (data: any[]) => {
+    if (data.length === 0) {
+      alert('No records to export');
+      return;
+    }
+    const jsonContent = JSON.stringify(data, null, 2);
+    const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.setAttribute('download', `patient_records_${new Date().toISOString().split('T')[0]}.json`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const exportPDF = (data: any[]) => {
+    if (data.length === 0) {
+      alert('No records to export');
+      return;
+    }
+    // Simple PDF export using print
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      alert('Please allow popups to export PDF');
+      return;
+    }
+    const tableHTML = `
+      <html>
+        <head>
+          <title>Patient Records Export</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 20px; }
+            h1 { color: #1a1a2e; }
+            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+            th { background: #1a1a2e; color: white; padding: 10px; text-align: left; }
+            td { padding: 8px; border-bottom: 1px solid #ddd; }
+            .header { margin-bottom: 20px; }
+            .stats { background: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 20px; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1>Patient Records Export</h1>
+            <p>Exported on: ${new Date().toLocaleString()}</p>
+          </div>
+          <div class="stats">
+            <p><strong>Total Records:</strong> ${data.length}</p>
+            <p><strong>Generated:</strong> ${new Date().toLocaleString()}</p>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                ${Object.keys(data[0]).map(key => `<th>${key}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${data.map(row => `
+                <tr>
+                  ${Object.values(row).map(value => `<td>${value}</td>`).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </body>
+      </html>
+    `;
+    printWindow.document.write(tableHTML);
+    printWindow.document.close();
+    printWindow.print();
+  };
+
+  const exportExcel = (data: any[]) => {
+    if (data.length === 0) {
+      alert('No records to export');
+      return;
+    }
+    // Simple Excel export using CSV with .xls extension
+    const headers = Object.keys(data[0]);
+    const csvContent = [
+      headers.join(','),
+      ...data.map(row => headers.map(header => {
+        const value = String(row[header] || '');
+        return `"${value.replace(/"/g, '""')}"`;
+      }).join(','))
+    ].join('\n');
+
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.setAttribute('download', `patient_records_${new Date().toISOString().split('T')[0]}.xls`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // Download Functions
+  const handleDownload = (type: 'summary' | 'detailed' | 'emergency' | 'vitals') => {
+    switch (type) {
+      case 'summary':
+        downloadSummary();
+        break;
+      case 'detailed':
+        downloadDetailed();
+        break;
+      case 'emergency':
+        downloadEmergency();
+        break;
+      case 'vitals':
+        downloadVitals();
+        break;
+    }
+    setShowDownloadDropdown(false);
+  };
+
+  const downloadSummary = () => {
+    const summaryData = {
+      'Total Records': totalCases,
+      'Active Emergencies': activeEmergencies,
+      'Critical Cases': criticalCases,
+      'Average Heart Rate': `${avgHeartRate} BPM`,
+      'Departments': Array.from(new Set(records.map(r => r.department))).filter(Boolean),
+      'Generated': new Date().toLocaleString(),
+      'Filtered Records': filteredRecords.length
+    };
+
+    const text = Object.entries(summaryData)
+      .map(([key, value]) => `${key}: ${value}`)
+      .join('\n');
+    
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.setAttribute('download', `summary_report_${new Date().toISOString().split('T')[0]}.txt`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadDetailed = () => {
+    const detailedData = filteredRecords.map(record => ({
+      'Patient ID': record.patientId,
+      'Name': record.patientName,
+      'Heart Rate': `${record.heartRate} BPM`,
+      'Temperature': `${record.temperature}°C`,
+      'BP': record.bloodPressureSystolic ? `${record.bloodPressureSystolic}/${record.bloodPressureDiastolic} mmHg` : 'N/A',
+      'Condition': record.condition,
+      'Emergency': record.natureOfEmergency || 'N/A',
+      'Department': record.department || 'General',
+      'Doctor': record.doctor || 'Pending',
+      'Status': record.status || 'Treated',
+      'Bed': record.bedNumber || 'N/A',
+      'Ward': record.ward || 'N/A',
+      'Date': record.timestamp ? new Date(record.timestamp).toLocaleDateString() : 'N/A',
+      'Notes': record.notes || 'N/A'
+    }));
+
+    // Create formatted text report
+    let text = `=== DETAILED PATIENT REPORT ===\n`;
+    text += `Generated: ${new Date().toLocaleString()}\n`;
+    text += `Total Records: ${detailedData.length}\n`;
+    text += `${'='.repeat(80)}\n\n`;
+
+    detailedData.forEach((record, index) => {
+      text += `--- Record ${index + 1} ---\n`;
+      Object.entries(record).forEach(([key, value]) => {
+        text += `${key}: ${value}\n`;
+      });
+      text += `\n${'-'.repeat(80)}\n\n`;
+    });
+
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.setAttribute('download', `detailed_report_${new Date().toISOString().split('T')[0]}.txt`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadEmergency = () => {
+    const emergencyRecords = filteredRecords.filter(r => r.status === 'active' || 
+      Number(r.temperature) > 38 || Number(r.heartRate) > 100 || Number(r.heartRate) < 55);
+
+    if (emergencyRecords.length === 0) {
+      alert('No emergency cases found');
+      return;
+    }
+
+    let text = `=== EMERGENCY CASES REPORT ===\n`;
+    text += `Generated: ${new Date().toLocaleString()}\n`;
+    text += `Total Emergency Cases: ${emergencyRecords.length}\n`;
+    text += `${'='.repeat(80)}\n\n`;
+
+    emergencyRecords.forEach((record, index) => {
+      text += `--- Emergency Case ${index + 1} ---\n`;
+      text += `Patient: ${record.patientName} (${record.patientId})\n`;
+      text += `Condition: ${record.condition}\n`;
+      text += `Heart Rate: ${record.heartRate} BPM ${record.heartRate > 100 ? '⚠️ HIGH' : record.heartRate < 55 ? '⚠️ LOW' : ''}\n`;
+      text += `Temperature: ${record.temperature}°C ${record.temperature > 38 ? '⚠️ FEVER' : ''}\n`;
+      text += `Emergency: ${record.natureOfEmergency || 'N/A'}\n`;
+      text += `Department: ${record.department || 'General'}\n`;
+      text += `Doctor: ${record.doctor || 'Pending'}\n`;
+      text += `Status: ${record.status || 'Active'}\n`;
+      if (record.bedNumber) text += `Bed: ${record.bedNumber}\n`;
+      if (record.ward) text += `Ward: ${record.ward}\n`;
+      text += `\n${'-'.repeat(80)}\n\n`;
+    });
+
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.setAttribute('download', `emergency_report_${new Date().toISOString().split('T')[0]}.txt`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadVitals = () => {
+    if (filteredRecords.length === 0) {
+      alert('No records available');
+      return;
+    }
+
+    const avgTemp = filteredRecords.reduce((acc, r) => acc + r.temperature, 0) / filteredRecords.length;
+    const avgSysBP = filteredRecords.reduce((acc, r) => acc + (r.bloodPressureSystolic || 0), 0) / filteredRecords.length;
+    const avgDiaBP = filteredRecords.reduce((acc, r) => acc + (r.bloodPressureDiastolic || 0), 0) / filteredRecords.length;
+    const avgO2 = filteredRecords.reduce((acc, r) => acc + (r.oxygenSaturation || 0), 0) / filteredRecords.length;
+    const avgResp = filteredRecords.reduce((acc, r) => acc + (r.respiratoryRate || 0), 0) / filteredRecords.length;
+
+    let text = `=== VITALS SUMMARY REPORT ===\n`;
+    text += `Generated: ${new Date().toLocaleString()}\n`;
+    text += `Total Records Analyzed: ${filteredRecords.length}\n`;
+    text += `${'='.repeat(80)}\n\n`;
+    text += `Average Heart Rate: ${avgHeartRate} BPM\n`;
+    text += `Average Temperature: ${avgTemp.toFixed(1)}°C\n`;
+    text += `Average Blood Pressure: ${avgSysBP.toFixed(0)}/${avgDiaBP.toFixed(0)} mmHg\n`;
+    text += `Average O2 Saturation: ${avgO2.toFixed(1)}%\n`;
+    text += `Average Respiratory Rate: ${avgResp.toFixed(1)} breaths/min\n`;
+    text += `\nCritical Cases: ${criticalCases}\n`;
+    text += `Active Emergencies: ${activeEmergencies}\n`;
+    text += `\n${'-'.repeat(80)}\n\n`;
+    
+    text += `--- Individual Vitals ---\n`;
+    filteredRecords.forEach((record, index) => {
+      text += `${index + 1}. ${record.patientName} (${record.patientId}): HR ${record.heartRate} BPM | Temp ${record.temperature}°C`;
+      if (record.bloodPressureSystolic) text += ` | BP ${record.bloodPressureSystolic}/${record.bloodPressureDiastolic}`;
+      if (record.oxygenSaturation) text += ` | SpO₂ ${record.oxygenSaturation}%`;
+      if (record.respiratoryRate) text += ` | Resp ${record.respiratoryRate}`;
+      text += `\n`;
+    });
+
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.setAttribute('download', `vitals_report_${new Date().toISOString().split('T')[0]}.txt`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const handleAddRecord = async () => {
     if (!newRecord.patientName || !newRecord.patientId) {
       alert('Please fill in patient name and ID');
@@ -218,6 +542,97 @@ export function PatientHistory() {
     alert('✅ Patient emergency record saved to SQLite successfully!');
   };
 
+  const handleEditRecord = async () => {
+    if (!selectedRecord || !editRecord) return;
+    
+    try {
+      await runStmt(
+        `UPDATE patients 
+         SET name = ?, 
+             diagnosis = ?, 
+             primaryDoctor = ?, 
+             status = ?, 
+             roomNumber = ?,
+             lastVisit = ?
+         WHERE patientId = ?`,
+        [
+          editRecord.patientName || selectedRecord.patientName,
+          editRecord.condition || selectedRecord.condition,
+          editRecord.doctor || selectedRecord.doctor,
+          editRecord.status === 'active' ? 'Inpatient' : 'Outpatient',
+          editRecord.bedNumber || selectedRecord.bedNumber || 'N/A',
+          new Date().toISOString(),
+          selectedRecord.patientId
+        ]
+      );
+
+      setRecords(prevRecords => 
+        prevRecords.map(record => 
+          record.patientId === selectedRecord.patientId 
+            ? {
+                ...record,
+                patientName: editRecord.patientName || record.patientName,
+                condition: editRecord.condition || record.condition,
+                doctor: editRecord.doctor || record.doctor,
+                status: editRecord.status || record.status,
+                bedNumber: editRecord.bedNumber || record.bedNumber,
+                ward: editRecord.ward || record.ward,
+                department: editRecord.department || record.department,
+                doctorNeeded: editRecord.doctorNeeded || record.doctorNeeded,
+                natureOfEmergency: editRecord.natureOfEmergency || record.natureOfEmergency,
+                notes: editRecord.notes || record.notes,
+                heartRate: editRecord.heartRate || record.heartRate,
+                temperature: editRecord.temperature || record.temperature,
+                bloodPressureSystolic: editRecord.bloodPressureSystolic || record.bloodPressureSystolic,
+                bloodPressureDiastolic: editRecord.bloodPressureDiastolic || record.bloodPressureDiastolic,
+                priority: editRecord.priority || record.priority,
+                symptoms: editRecord.symptoms || record.symptoms,
+                oxygenSaturation: editRecord.oxygenSaturation || record.oxygenSaturation,
+                respiratoryRate: editRecord.respiratoryRate || record.respiratoryRate,
+                diagnosis: editRecord.diagnosis || record.diagnosis
+              }
+            : record
+        )
+      );
+
+      setSelectedRecord(prev => prev ? {
+        ...prev,
+        patientName: editRecord.patientName || prev.patientName,
+        condition: editRecord.condition || prev.condition,
+        doctor: editRecord.doctor || prev.doctor,
+        status: editRecord.status || prev.status,
+        bedNumber: editRecord.bedNumber || prev.bedNumber,
+        ward: editRecord.ward || prev.ward,
+        department: editRecord.department || prev.department,
+        doctorNeeded: editRecord.doctorNeeded || prev.doctorNeeded,
+        natureOfEmergency: editRecord.natureOfEmergency || prev.natureOfEmergency,
+        notes: editRecord.notes || prev.notes,
+        heartRate: editRecord.heartRate || prev.heartRate,
+        temperature: editRecord.temperature || prev.temperature,
+        bloodPressureSystolic: editRecord.bloodPressureSystolic || prev.bloodPressureSystolic,
+        bloodPressureDiastolic: editRecord.bloodPressureDiastolic || prev.bloodPressureDiastolic,
+        priority: editRecord.priority || prev.priority,
+        symptoms: editRecord.symptoms || prev.symptoms,
+        oxygenSaturation: editRecord.oxygenSaturation || prev.oxygenSaturation,
+        respiratoryRate: editRecord.respiratoryRate || prev.respiratoryRate,
+        diagnosis: editRecord.diagnosis || prev.diagnosis
+      } : null);
+
+      setIsEditing(false);
+      alert('✅ Patient record updated successfully!');
+    } catch (error) {
+      console.error('Error updating record:', error);
+      alert('❌ Failed to update record. Please try again.');
+    }
+  };
+
+  const handleViewRecord = (record: HealthRecord) => {
+    setSelectedRecord(record);
+    setEditRecord({ ...record });
+    setIsEditing(false);
+    setShowViewModal(true);
+  };
+
   const getConditionIcon = (condition: string, isCritical: boolean) => {
     if (isCritical) return <AlertTriangle size={12} className="text-rose-400" />;
     if (condition === 'Normal') return <Activity size={12} className="text-emerald-400" />;
@@ -230,7 +645,6 @@ export function PatientHistory() {
     return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
   };
 
-  // Get priority badge
   const getPriorityBadge = (priority?: 'emergency' | 'urgent' | 'standard' | 'low') => {
     if (!priority) return null;
     const styles = {
@@ -280,14 +694,95 @@ export function PatientHistory() {
                   <Plus size={18} />
                   New Emergency Case
                 </button>
-                <button className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all border border-slate-700">
-                  <Printer size={16} />
-                  Export
-                </button>
-                <button className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all border border-slate-700">
-                  <Download size={16} />
-                  Download
-                </button>
+                
+                {/* Export Dropdown */}
+                <div className="relative" ref={exportDropdownRef}>
+                  <button
+                    onClick={() => setShowExportDropdown(!showExportDropdown)}
+                    className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all border border-slate-700"
+                  >
+                    <Printer size={16} />
+                    Export
+                    <ChevronDown size={14} className="text-slate-500" />
+                  </button>
+                  {showExportDropdown && (
+                    <div className="absolute right-0 mt-2 w-48 bg-slate-800 border border-slate-700 rounded-xl shadow-xl overflow-hidden z-20 animate-in slide-in-from-top-2 duration-200">
+                      <button
+                        onClick={() => handleExport('csv')}
+                        className="w-full px-4 py-2.5 text-left text-sm text-slate-300 hover:bg-slate-700 transition-colors flex items-center gap-2"
+                      >
+                        <FileText size={14} className="text-cyan-400" />
+                        Export as CSV
+                      </button>
+                      <button
+                        onClick={() => handleExport('json')}
+                        className="w-full px-4 py-2.5 text-left text-sm text-slate-300 hover:bg-slate-700 transition-colors flex items-center gap-2"
+                      >
+                        <Database size={14} className="text-blue-400" />
+                        Export as JSON
+                      </button>
+                      <button
+                        onClick={() => handleExport('pdf')}
+                        className="w-full px-4 py-2.5 text-left text-sm text-slate-300 hover:bg-slate-700 transition-colors flex items-center gap-2"
+                      >
+                        <Printer size={14} className="text-red-400" />
+                        Export as PDF
+                      </button>
+                      <button
+                        onClick={() => handleExport('excel')}
+                        className="w-full px-4 py-2.5 text-left text-sm text-slate-300 hover:bg-slate-700 transition-colors flex items-center gap-2 border-t border-slate-700"
+                      >
+                        <Download size={14} className="text-emerald-400" />
+                        Export as Excel
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Download Dropdown */}
+                <div className="relative" ref={downloadDropdownRef}>
+                  <button
+                    onClick={() => setShowDownloadDropdown(!showDownloadDropdown)}
+                    className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all border border-slate-700"
+                  >
+                    <Download size={16} />
+                    Download
+                    <ChevronDown size={14} className="text-slate-500" />
+                  </button>
+                  {showDownloadDropdown && (
+                    <div className="absolute right-0 mt-2 w-56 bg-slate-800 border border-slate-700 rounded-xl shadow-xl overflow-hidden z-20 animate-in slide-in-from-top-2 duration-200">
+                      <button
+                        onClick={() => handleDownload('summary')}
+                        className="w-full px-4 py-2.5 text-left text-sm text-slate-300 hover:bg-slate-700 transition-colors flex items-center gap-2"
+                      >
+                        <Activity size={14} className="text-cyan-400" />
+                        Summary Report
+                      </button>
+                      <button
+                        onClick={() => handleDownload('detailed')}
+                        className="w-full px-4 py-2.5 text-left text-sm text-slate-300 hover:bg-slate-700 transition-colors flex items-center gap-2"
+                      >
+                        <FileText size={14} className="text-blue-400" />
+                        Detailed Report
+                      </button>
+                      <button
+                        onClick={() => handleDownload('emergency')}
+                        className="w-full px-4 py-2.5 text-left text-sm text-slate-300 hover:bg-slate-700 transition-colors flex items-center gap-2"
+                      >
+                        <AlertTriangle size={14} className="text-amber-400" />
+                        Emergency Cases
+                      </button>
+                      <button
+                        onClick={() => handleDownload('vitals')}
+                        className="w-full px-4 py-2.5 text-left text-sm text-slate-300 hover:bg-slate-700 transition-colors flex items-center gap-2 border-t border-slate-700"
+                      >
+                        <Heart size={14} className="text-rose-400" />
+                        Vitals Summary
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <Link to="/beds" className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300 shadow-lg shadow-blue-600/20">
                   View Bed Management →
                 </Link>
@@ -523,10 +1018,7 @@ export function PatientHistory() {
                           </td>
                           <td className="p-4">
                             <button 
-                              onClick={() => {
-                                setSelectedRecord(row);
-                                setShowViewModal(true);
-                              }}
+                              onClick={() => handleViewRecord(row)}
                               className="flex items-center gap-1.5 px-2.2 py-1.3 bg-slate-800 hover:bg-cyan-600/20 text-slate-300 hover:text-cyan-400 rounded-lg text-xs font-medium transition-all duration-200 border border-slate-700 hover:border-cyan-500/50"
                             >
                               <Eye size={12} />
@@ -609,6 +1101,7 @@ export function PatientHistory() {
 
       {/* Add Emergency Case Modal */}
       {showAddModal && (
+        // ... (keep existing add modal code)
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
           <div className="bg-slate-900 rounded-xl border border-slate-700 max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between p-4 border-b border-slate-800 sticky top-0 bg-slate-900">
@@ -625,7 +1118,6 @@ export function PatientHistory() {
             </div>
             
             <div className="p-6 space-y-4">
-              {/* Patient Information */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">Patient Full Name *</label>
@@ -649,7 +1141,6 @@ export function PatientHistory() {
                 </div>
               </div>
 
-              {/* Emergency Details */}
               <div>
                 <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">Nature of Emergency *</label>
                 <textarea
@@ -661,7 +1152,6 @@ export function PatientHistory() {
                 />
               </div>
 
-              {/* Vitals */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">Heart Rate (BPM)</label>
@@ -705,7 +1195,6 @@ export function PatientHistory() {
                 </div>
               </div>
 
-              {/* Medical Staff */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">Doctor/Specialist Needed</label>
@@ -737,7 +1226,6 @@ export function PatientHistory() {
                 </div>
               </div>
 
-              {/* Initial Diagnosis & Notes */}
               <div>
                 <label className="block text-xs font-semibold text-slate-400 uppercase mb-1">Initial Diagnosis/Condition</label>
                 <input
@@ -778,54 +1266,144 @@ export function PatientHistory() {
         </div>
       )}
 
-      {/* View Case Modal */}
+      {/* View Case Modal with Edit Functionality */}
       {showViewModal && selectedRecord && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
           <div className="bg-slate-900 rounded-2xl border border-slate-700 max-w-3xl w-full max-h-[85vh] overflow-y-auto shadow-2xl animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between p-6 border-b border-slate-800 sticky top-0 bg-slate-900">
+            <div className="flex items-center justify-between p-6 border-b border-slate-800 sticky top-0 bg-slate-900 z-10">
               <div className="flex items-center gap-2">
                 <FileText size={20} className="text-cyan-400" />
-                <h2 className="text-xl font-bold text-white">Patient Case Details</h2>
+                <h2 className="text-xl font-bold text-white">
+                  {isEditing ? 'Edit Patient Case' : 'Patient Case Details'}
+                </h2>
               </div>
-              <button
-                onClick={() => setShowViewModal(false)}
-                className="p-1 hover:bg-slate-800 rounded-lg transition-colors"
-              >
-                <X size={20} className="text-slate-400" />
-              </button>
+              <div className="flex items-center gap-2">
+                {!isEditing ? (
+                  <button
+                    onClick={() => {
+                      setIsEditing(true);
+                      setEditRecord({ ...selectedRecord });
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 rounded-lg text-sm font-medium transition-all border border-blue-500/30"
+                  >
+                    <Edit size={14} />
+                    Edit
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={handleEditRecord}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 rounded-lg text-sm font-medium transition-all border border-emerald-500/30"
+                    >
+                      <Save size={14} />
+                      Save
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsEditing(false);
+                        setEditRecord({ ...selectedRecord });
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700/50 hover:bg-slate-700 text-slate-300 rounded-lg text-sm font-medium transition-all"
+                    >
+                      <X size={14} />
+                      Cancel
+                    </button>
+                  </>
+                )}
+                <button
+                  onClick={() => {
+                    setShowViewModal(false);
+                    setIsEditing(false);
+                  }}
+                  className="p-1 hover:bg-slate-800 rounded-lg transition-colors"
+                >
+                  <X size={20} className="text-slate-400" />
+                </button>
+              </div>
             </div>
             
             <div className="p-6 space-y-6">
-              {/* Header with Status Badge */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-xl flex items-center justify-center">
                     <User size={24} className="text-white" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-white">{selectedRecord.patientName}</h3>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={editRecord.patientName || ''}
+                        onChange={(e) => setEditRecord({...editRecord, patientName: e.target.value})}
+                        className="text-lg font-bold text-white bg-slate-800/50 border border-slate-700 rounded-lg px-2 py-1 focus:outline-none focus:border-cyan-500 w-full"
+                      />
+                    ) : (
+                      <h3 className="text-lg font-bold text-white">{selectedRecord.patientName}</h3>
+                    )}
                     <p className="text-sm text-slate-400 font-mono">{selectedRecord.patientId}</p>
-                    {selectedRecord.bedNumber && (
+                    {!isEditing && selectedRecord.bedNumber && (
                       <p className="text-xs text-cyan-400 mt-1">🛏️ Bed: {selectedRecord.bedNumber} | Ward: {selectedRecord.ward}</p>
                     )}
-                    {selectedRecord.priority && (
+                    {isEditing && (
+                      <div className="flex gap-2 mt-1">
+                        <input
+                          type="text"
+                          placeholder="Bed Number"
+                          value={editRecord.bedNumber || ''}
+                          onChange={(e) => setEditRecord({...editRecord, bedNumber: e.target.value})}
+                          className="text-xs bg-slate-800/50 border border-slate-700 rounded-lg px-2 py-0.5 focus:outline-none focus:border-cyan-500 text-slate-200 w-24"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Ward"
+                          value={editRecord.ward || ''}
+                          onChange={(e) => setEditRecord({...editRecord, ward: e.target.value})}
+                          className="text-xs bg-slate-800/50 border border-slate-700 rounded-lg px-2 py-0.5 focus:outline-none focus:border-cyan-500 text-slate-200 w-24"
+                        />
+                      </div>
+                    )}
+                    {selectedRecord.priority && !isEditing && (
                       <div className="mt-1">{getPriorityBadge(selectedRecord.priority)}</div>
+                    )}
+                    {isEditing && (
+                      <div className="mt-1">
+                        <select
+                          value={editRecord.priority || 'standard'}
+                          onChange={(e) => setEditRecord({...editRecord, priority: e.target.value as any})}
+                          className="text-xs bg-slate-800/50 border border-slate-700 rounded-lg px-2 py-0.5 focus:outline-none focus:border-cyan-500 text-slate-200"
+                        >
+                          <option value="emergency">Emergency</option>
+                          <option value="urgent">Urgent</option>
+                          <option value="standard">Standard</option>
+                          <option value="low">Low</option>
+                        </select>
+                      </div>
                     )}
                   </div>
                 </div>
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium ${
-                  selectedRecord.status === 'active' 
-                    ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                    : selectedRecord.status === 'discharged'
-                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                    : 'bg-slate-500/20 text-slate-400 border border-slate-500/30'
-                }`}>
-                  {selectedRecord.status === 'active' && <div className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />}
-                  {selectedRecord.status === 'active' ? 'Active Emergency' : selectedRecord.status === 'discharged' ? 'Discharged' : 'Treated'}
-                </span>
+                {!isEditing ? (
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium ${
+                    selectedRecord.status === 'active' 
+                      ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                      : selectedRecord.status === 'discharged'
+                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                      : 'bg-slate-500/20 text-slate-400 border border-slate-500/30'
+                  }`}>
+                    {selectedRecord.status === 'active' && <div className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />}
+                    {selectedRecord.status === 'active' ? 'Active Emergency' : selectedRecord.status === 'discharged' ? 'Discharged' : 'Treated'}
+                  </span>
+                ) : (
+                  <select
+                    value={editRecord.status || 'active'}
+                    onChange={(e) => setEditRecord({...editRecord, status: e.target.value as any})}
+                    className="px-3 py-1.5 bg-slate-800/50 border border-slate-700 rounded-lg text-xs font-medium focus:outline-none focus:border-cyan-500 text-slate-200"
+                  >
+                    <option value="active">Active Emergency</option>
+                    <option value="treated">Treated</option>
+                    <option value="discharged">Discharged</option>
+                  </select>
+                )}
               </div>
 
-              {/* Symptoms */}
               {selectedRecord.symptoms && selectedRecord.symptoms.length > 0 && (
                 <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4">
                   <div className="flex items-start gap-3">
@@ -844,49 +1422,108 @@ export function PatientHistory() {
                 </div>
               )}
 
-              {/* Emergency Alert */}
-              {selectedRecord.natureOfEmergency && (
-                <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4">
-                  <div className="flex items-start gap-3">
-                    <Ambulance size={18} className="text-amber-400 mt-0.5" />
-                    <div>
-                      <p className="text-xs font-semibold text-amber-400 uppercase tracking-wider">Nature of Emergency</p>
-                      <p className="text-slate-200 mt-1">{selectedRecord.natureOfEmergency}</p>
-                    </div>
+              <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4">
+                <div className="flex items-start gap-3">
+                  <Ambulance size={18} className="text-amber-400 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="text-xs font-semibold text-amber-400 uppercase tracking-wider">Nature of Emergency</p>
+                    {isEditing ? (
+                      <textarea
+                        value={editRecord.natureOfEmergency || ''}
+                        onChange={(e) => setEditRecord({...editRecord, natureOfEmergency: e.target.value})}
+                        rows={2}
+                        className="w-full mt-1 bg-slate-800/50 border border-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:border-cyan-500 text-slate-200 resize-none"
+                      />
+                    ) : (
+                      <p className="text-slate-200 mt-1">{selectedRecord.natureOfEmergency || 'Not specified'}</p>
+                    )}
                   </div>
                 </div>
-              )}
+              </div>
 
-              {/* Vitals Grid */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="bg-slate-800/50 rounded-xl p-3 text-center">
                   <Heart size={16} className="text-rose-400 mx-auto mb-1" />
-                  <p className="text-2xl font-bold text-white">{selectedRecord.heartRate}</p>
+                  {isEditing ? (
+                    <input
+                      type="number"
+                      value={editRecord.heartRate || ''}
+                      onChange={(e) => setEditRecord({...editRecord, heartRate: parseInt(e.target.value)})}
+                      className="w-full text-center bg-slate-700/50 border border-slate-600 rounded-lg px-2 py-1 focus:outline-none focus:border-cyan-500 text-white text-xl font-bold"
+                    />
+                  ) : (
+                    <p className="text-2xl font-bold text-white">{selectedRecord.heartRate}</p>
+                  )}
                   <p className="text-xs text-slate-400">Heart Rate (BPM)</p>
                 </div>
                 <div className="bg-slate-800/50 rounded-xl p-3 text-center">
                   <Thermometer size={16} className="text-cyan-400 mx-auto mb-1" />
-                  <p className="text-2xl font-bold text-white">{selectedRecord.temperature}°</p>
+                  {isEditing ? (
+                    <input
+                      type="number" step="0.1"
+                      value={editRecord.temperature || ''}
+                      onChange={(e) => setEditRecord({...editRecord, temperature: parseFloat(e.target.value)})}
+                      className="w-full text-center bg-slate-700/50 border border-slate-600 rounded-lg px-2 py-1 focus:outline-none focus:border-cyan-500 text-white text-xl font-bold"
+                    />
+                  ) : (
+                    <p className="text-2xl font-bold text-white">{selectedRecord.temperature}°</p>
+                  )}
                   <p className="text-xs text-slate-400">Temperature</p>
                 </div>
                 {selectedRecord.bloodPressureSystolic && (
                   <div className="bg-slate-800/50 rounded-xl p-3 text-center">
                     <Activity size={16} className="text-emerald-400 mx-auto mb-1" />
-                    <p className="text-2xl font-bold text-white">{selectedRecord.bloodPressureSystolic}/{selectedRecord.bloodPressureDiastolic}</p>
+                    {isEditing ? (
+                      <div className="flex items-center justify-center gap-1">
+                        <input
+                          type="number"
+                          value={editRecord.bloodPressureSystolic || ''}
+                          onChange={(e) => setEditRecord({...editRecord, bloodPressureSystolic: parseInt(e.target.value)})}
+                          className="w-12 text-center bg-slate-700/50 border border-slate-600 rounded-lg px-1 py-1 focus:outline-none focus:border-cyan-500 text-white text-xl font-bold"
+                        />
+                        <span className="text-white text-xl font-bold">/</span>
+                        <input
+                          type="number"
+                          value={editRecord.bloodPressureDiastolic || ''}
+                          onChange={(e) => setEditRecord({...editRecord, bloodPressureDiastolic: parseInt(e.target.value)})}
+                          className="w-12 text-center bg-slate-700/50 border border-slate-600 rounded-lg px-1 py-1 focus:outline-none focus:border-cyan-500 text-white text-xl font-bold"
+                        />
+                      </div>
+                    ) : (
+                      <p className="text-2xl font-bold text-white">{selectedRecord.bloodPressureSystolic}/{selectedRecord.bloodPressureDiastolic}</p>
+                    )}
                     <p className="text-xs text-slate-400">Blood Pressure (mmHg)</p>
                   </div>
                 )}
                 {selectedRecord.oxygenSaturation && (
                   <div className="bg-slate-800/50 rounded-xl p-3 text-center">
                     <Shield size={16} className="text-blue-400 mx-auto mb-1" />
-                    <p className="text-2xl font-bold text-white">{selectedRecord.oxygenSaturation}%</p>
+                    {isEditing ? (
+                      <input
+                        type="number"
+                        value={editRecord.oxygenSaturation || ''}
+                        onChange={(e) => setEditRecord({...editRecord, oxygenSaturation: parseInt(e.target.value)})}
+                        className="w-full text-center bg-slate-700/50 border border-slate-600 rounded-lg px-2 py-1 focus:outline-none focus:border-cyan-500 text-white text-xl font-bold"
+                      />
+                    ) : (
+                      <p className="text-2xl font-bold text-white">{selectedRecord.oxygenSaturation}%</p>
+                    )}
                     <p className="text-xs text-slate-400">O₂ Saturation</p>
                   </div>
                 )}
                 {selectedRecord.respiratoryRate && (
                   <div className="bg-slate-800/50 rounded-xl p-3 text-center">
                     <Wind size={16} className="text-purple-400 mx-auto mb-1" />
-                    <p className="text-2xl font-bold text-white">{selectedRecord.respiratoryRate}</p>
+                    {isEditing ? (
+                      <input
+                        type="number"
+                        value={editRecord.respiratoryRate || ''}
+                        onChange={(e) => setEditRecord({...editRecord, respiratoryRate: parseInt(e.target.value)})}
+                        className="w-full text-center bg-slate-700/50 border border-slate-600 rounded-lg px-2 py-1 focus:outline-none focus:border-cyan-500 text-white text-xl font-bold"
+                      />
+                    ) : (
+                      <p className="text-2xl font-bold text-white">{selectedRecord.respiratoryRate}</p>
+                    )}
                     <p className="text-xs text-slate-400">Respiratory Rate</p>
                   </div>
                 )}
@@ -899,57 +1536,133 @@ export function PatientHistory() {
                 </div>
               </div>
 
-              {/* Medical Details */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-slate-800/30 rounded-xl p-4">
                   <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Diagnosis / Condition</p>
-                  <p className="text-slate-200">{selectedRecord.condition}</p>
-                  {selectedRecord.diagnosis && (
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      value={editRecord.condition || ''}
+                      onChange={(e) => setEditRecord({...editRecord, condition: e.target.value})}
+                      className="w-full bg-slate-700/50 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:border-cyan-500 text-slate-200"
+                    />
+                  ) : (
+                    <p className="text-slate-200">{selectedRecord.condition}</p>
+                  )}
+                  {selectedRecord.diagnosis && !isEditing && (
                     <p className="text-xs text-slate-400 mt-1">Primary: {selectedRecord.diagnosis}</p>
+                  )}
+                  {isEditing && (
+                    <input
+                      type="text"
+                      placeholder="Primary Diagnosis"
+                      value={editRecord.diagnosis || ''}
+                      onChange={(e) => setEditRecord({...editRecord, diagnosis: e.target.value})}
+                      className="w-full mt-1 bg-slate-700/50 border border-slate-600 rounded-lg px-3 py-1 focus:outline-none focus:border-cyan-500 text-slate-200 text-xs"
+                    />
                   )}
                 </div>
                 <div className="bg-slate-800/30 rounded-xl p-4">
                   <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Department / Ward</p>
-                  <p className="text-slate-200">{selectedRecord.department || 'General'}</p>
-                  {selectedRecord.ward && (
-                    <p className="text-xs text-cyan-400 mt-1">Ward: {selectedRecord.ward}</p>
+                  {isEditing ? (
+                    <>
+                      <select
+                        value={editRecord.department || 'General'}
+                        onChange={(e) => setEditRecord({...editRecord, department: e.target.value})}
+                        className="w-full bg-slate-700/50 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:border-cyan-500 text-slate-200 mb-2"
+                      >
+                        <option value="Emergency">Emergency</option>
+                        <option value="Cardiology">Cardiology</option>
+                        <option value="Neurology">Neurology</option>
+                        <option value="Pediatrics">Pediatrics</option>
+                        <option value="General Medicine">General Medicine</option>
+                        <option value="Infectious Diseases">Infectious Diseases</option>
+                        <option value="General Ward">General Ward</option>
+                        <option value="ICU">ICU</option>
+                        <option value="Maternity">Maternity</option>
+                      </select>
+                      <input
+                        type="text"
+                        placeholder="Ward"
+                        value={editRecord.ward || ''}
+                        onChange={(e) => setEditRecord({...editRecord, ward: e.target.value})}
+                        className="w-full bg-slate-700/50 border border-slate-600 rounded-lg px-3 py-1 focus:outline-none focus:border-cyan-500 text-slate-200 text-xs"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-slate-200">{selectedRecord.department || 'General'}</p>
+                      {selectedRecord.ward && (
+                        <p className="text-xs text-cyan-400 mt-1">Ward: {selectedRecord.ward}</p>
+                      )}
+                    </>
                   )}
                 </div>
                 <div className="bg-slate-800/30 rounded-xl p-4">
                   <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Assigned Doctor</p>
-                  <div className="flex items-center gap-2">
-                    <Stethoscope size={14} className="text-slate-500" />
-                    <p className="text-slate-200">{selectedRecord.doctor || 'Pending'}</p>
-                  </div>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      value={editRecord.doctor || ''}
+                      onChange={(e) => setEditRecord({...editRecord, doctor: e.target.value})}
+                      className="w-full bg-slate-700/50 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:border-cyan-500 text-slate-200"
+                    />
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Stethoscope size={14} className="text-slate-500" />
+                      <p className="text-slate-200">{selectedRecord.doctor || 'Pending'}</p>
+                    </div>
+                  )}
                 </div>
-                {selectedRecord.doctorNeeded && (
-                  <div className="bg-slate-800/30 rounded-xl p-4">
-                    <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Specialist Needed</p>
-                    <p className="text-slate-200">{selectedRecord.doctorNeeded}</p>
-                  </div>
-                )}
+                <div className="bg-slate-800/30 rounded-xl p-4">
+                  <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Specialist Needed</p>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      value={editRecord.doctorNeeded || ''}
+                      onChange={(e) => setEditRecord({...editRecord, doctorNeeded: e.target.value})}
+                      className="w-full bg-slate-700/50 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:border-cyan-500 text-slate-200"
+                    />
+                  ) : (
+                    <p className="text-slate-200">{selectedRecord.doctorNeeded || 'None specified'}</p>
+                  )}
+                </div>
                 {selectedRecord.contactNumber && (
                   <div className="bg-slate-800/30 rounded-xl p-4">
                     <p className="text-xs font-semibold text-slate-400 uppercase mb-2">Contact Number</p>
-                    <p className="text-slate-200">{selectedRecord.contactNumber}</p>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={editRecord.contactNumber || ''}
+                        onChange={(e) => setEditRecord({...editRecord, contactNumber: e.target.value})}
+                        className="w-full bg-slate-700/50 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:border-cyan-500 text-slate-200"
+                      />
+                    ) : (
+                      <p className="text-slate-200">{selectedRecord.contactNumber}</p>
+                    )}
                   </div>
                 )}
               </div>
 
-              {/* Notes */}
-              {selectedRecord.notes && (
-                <div className="bg-slate-800/30 rounded-xl p-4">
-                  <div className="flex items-start gap-2">
-                    <MessageSquare size={14} className="text-slate-500 mt-0.5" />
-                    <div>
-                      <p className="text-xs font-semibold text-slate-400 uppercase mb-1">Clinical Notes</p>
-                      <p className="text-slate-300 text-sm">{selectedRecord.notes}</p>
-                    </div>
+              <div className="bg-slate-800/30 rounded-xl p-4">
+                <div className="flex items-start gap-2">
+                  <MessageSquare size={14} className="text-slate-500 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="text-xs font-semibold text-slate-400 uppercase mb-1">Clinical Notes</p>
+                    {isEditing ? (
+                      <textarea
+                        value={editRecord.notes || ''}
+                        onChange={(e) => setEditRecord({...editRecord, notes: e.target.value})}
+                        rows={3}
+                        className="w-full bg-slate-700/50 border border-slate-600 rounded-lg px-3 py-2 focus:outline-none focus:border-cyan-500 text-slate-200 resize-none"
+                      />
+                    ) : (
+                      <p className="text-slate-300 text-sm">{selectedRecord.notes || 'No notes available'}</p>
+                    )}
                   </div>
                 </div>
-              )}
+              </div>
 
-              {/* Timestamp */}
               <div className="flex items-center justify-between pt-2 border-t border-slate-800">
                 <div className="flex items-center gap-2">
                   <Clock size={12} className="text-slate-500" />
@@ -958,7 +1671,10 @@ export function PatientHistory() {
                   </span>
                 </div>
                 <button
-                  onClick={() => setShowViewModal(false)}
+                  onClick={() => {
+                    setShowViewModal(false);
+                    setIsEditing(false);
+                  }}
                   className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-sm font-medium transition-all"
                 >
                   Close
