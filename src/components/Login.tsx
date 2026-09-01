@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import universityLogo from '../assets/no bg logo.jpeg';
 import { useDb } from '../context/DbContext';
@@ -26,8 +26,13 @@ export function Login({ onLoginSuccess }: LoginProps) {
   
   const navigate = useNavigate();
 
+  // Clear any stale authentication state when on login page
+  useEffect(() => {
+    localStorage.removeItem('isAuthenticated');
+  }, []);
+
   // --------------------------------------------------------------
-  // ADMIN MASTER PASSWORD (6 CHARACTERS UNIQUE)
+  // ADMIN MASTER PASSWORD
   // --------------------------------------------------------------
   const ADMIN_PASSWORD = 'ADMIN2026';
 
@@ -112,11 +117,10 @@ export function Login({ onLoginSuccess }: LoginProps) {
 
       setSuccessMessage('Staff Account Provisioned Successfully! You can now log in.');
       
+      // Auto-login after registration
       setTimeout(() => {
-        setIsRegistering(false);
-        setPassword('');
-        setConfirmPassword('');
-        setError('');
+        onLoginSuccess();
+        navigate('/');
       }, 1500);
 
     } catch (err: any) {

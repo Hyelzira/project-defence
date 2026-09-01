@@ -4,6 +4,9 @@ import { Link } from 'react-router-dom';
 import {  Search,  ArrowLeft,  Database,  AlertTriangle,  Activity, Download, Filter, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, User, Thermometer, Heart, Clock, FileText, Printer, Eye, Plus, X, Stethoscope, Ambulance, Calendar as CalendarIcon, MessageSquare, Shield, Wind, Edit, Save, ChevronDown
 } from 'lucide-react';
 
+// Import the setGlobalHistorySetter from BedManagement
+import { setGlobalHistorySetter } from './BedManagement';
+
 // Extended Health Record interface with additional fields for bed sync
 interface HealthRecord {
   id: string;
@@ -30,6 +33,7 @@ interface HealthRecord {
   symptoms?: string[];
   oxygenSaturation?: number;
   respiratoryRate?: number;
+  vitalsDate?: string;
 }
 
 import { useDb } from '../context/DbContext';
@@ -69,32 +73,96 @@ export function PatientHistory() {
   
   const itemsPerPage = 6;
 
+  // Register the setter for BedManagement to sync records
+  useEffect(() => {
+    setGlobalHistorySetter(setRecords);
+  }, []);
+
+  // Load records from database
   useEffect(() => {
     if (!isDbReady) return;
+
+    // Get patients from the patients table
     const dbPatients = execQuery<any>('SELECT * FROM patients');
-    const mapped: HealthRecord[] = dbPatients.map((p, idx) => ({
-      id: p.id || `P-${idx}`,
-      patientId: p.patientId,
-      patientName: p.name,
-      heartRate: 75,
-      temperature: 36.6,
-      bloodPressureSystolic: 120,
-      bloodPressureDiastolic: 80,
-      condition: p.diagnosis || 'Outpatient',
-      natureOfEmergency: p.status === 'Inpatient' ? `Admitted in ${p.roomNumber || 'Ward'}` : 'Routine Visit',
-      doctorNeeded: p.primaryDoctor,
-      department: p.status === 'Inpatient' ? 'Inpatient Ward' : 'Outpatient',
-      doctor: p.primaryDoctor,
-      notes: `Allergies: ${p.allergies || 'None'}. Blood Group: ${p.bloodGroup || 'Unknown'}. Phone: ${p.phone || 'N/A'}`,
-      timestamp: p.lastVisit || new Date().toISOString(),
-      status: p.status?.toLowerCase() === 'inpatient' ? 'active' : 'treated',
-      contactNumber: p.phone,
-      diagnosis: p.diagnosis,
-      admissionDate: p.admissionDate
-    }));
+    
+    // Get vitals from the patient_vitals table
+    const dbVitals = execQuery<any>('SELECT * FROM patient_vitals ORDER BY id DESC');
+
+    // Create a map of patientId to their latest vitals
+    const vitalsMap = new Map<string, any>();
+    dbVitals.forEach((v: any) => {
+      if (!vitalsMap.has(v.patientId)) {
+        vitalsMap.set(v.patientId, v);
+      }
+    });
+
+    // Merge patient data with vitals data
+    const mapped: HealthRecord[] = dbPatients.map((p: any, idx: number) => {
+      const vitals = vitalsMap.get(p.patientId);
+      
+      return {
+        id: p.id || `P-${idx}`,
+        patientId: p.patientId,
+        patientName: p.name || p.patientId,
+        heartRate: vitals?.heartRate || 75,
+        temperature: vitals?.temp || 36.6,
+        bloodPressureSystolic: vitals?.bp ? parseInt(vitals.bp.split('/')[0]) : 120,
+        bloodPressureDiastolic: vitals?.bp ? parseInt(vitals.bp.split('/')[1]) : 80,
+        condition: vitals?.notes || p.diagnosis || 'Routine Check',
+        natureOfEmergency: p.status === 'Inpatient' ? `Admitted in ${p.roomNumber || 'Ward'}` : 'Routine Visit',
+        doctorNeeded: p.primaryDoctor,
+        department: p.status === 'Inpatient' ? 'Inpatient Ward' : 'Outpatient',
+        doctor: p.primaryDoctor,
+        notes: `Allergies: ${p.allergies || 'None'}. Blood Group: ${p.bloodGroup || 'Unknown'}. Phone: ${p.phone || 'N/A'}`,
+        timestamp: p.lastVisit || new Date().toISOString(),
+        status: p.status?.toLowerCase() === 'inpatient' ? 'active' : 'treated',
+        contactNumber: p.phone,
+        diagnosis: p.diagnosis,
+        admissionDate: p.admissionDate,
+        bedNumber: p.roomNumber,
+        ward: p.ward,
+        oxygenSaturation: vitals?.oxygenSat || 98,
+        respiratoryRate: vitals?.respRate || 16,
+        vitalsDate: vitals?.date || p.lastVisit
+      };
+    });
+
+    // If there are vitals for patients not in the patients table, add them too
+    dbVitals.forEach((v: any) => {
+      if (!mapped.some(m => m.patientId === v.patientId)) {
+        mapped.push({
+          id: `V-${Date.now()}-${v.id}`,
+          patientId: v.patientId,
+          patientName: v.patientId, // Use ID as name if not in patients table
+          heartRate: v.heartRate || 75,
+          temperature: v.temp || 36.6,
+          bloodPressureSystolic: v.bp ? parseInt(v.bp.split('/')[0]) : 120,
+          bloodPressureDiastolic: v.bp ? parseInt(v.bp.split('/')[1]) : 80,
+          condition: v.notes || 'Routine Check',
+          natureOfEmergency: 'Routine Visit',
+          doctorNeeded: 'Duty Doctor',
+          department: 'Outpatient',
+          doctor: 'Duty Doctor',
+          notes: `Vitals recorded on ${v.date || 'N/A'}`,
+          timestamp: v.date || new Date().toISOString(),
+          status: 'treated',
+          oxygenSaturation: v.oxygenSat || 98,
+          respiratoryRate: v.respRate || 16,
+          vitalsDate: v.date
+        });
+      }
+    });
+
+    // Sort by timestamp (most recent first)
+    mapped.sort((a, b) => {
+      const dateA = a.timestamp ? new Date(a.timestamp).getTime() : 0;
+      const dateB = b.timestamp ? new Date(b.timestamp).getTime() : 0;
+      return dateB - dateA;
+    });
+
     setRecords(mapped);
     setLoading(false);
-  }, [isDbReady, dbVersion]);
+  }, [isDbReady, dbVersion, execQuery]);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -242,7 +310,6 @@ export function PatientHistory() {
       alert('No records to export');
       return;
     }
-    // Simple PDF export using print
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       alert('Please allow popups to export PDF');
@@ -298,7 +365,6 @@ export function PatientHistory() {
       alert('No records to export');
       return;
     }
-    // Simple Excel export using CSV with .xls extension
     const headers = Object.keys(data[0]);
     const csvContent = [
       headers.join(','),
@@ -382,7 +448,6 @@ export function PatientHistory() {
       'Notes': record.notes || 'N/A'
     }));
 
-    // Create formatted text report
     let text = `=== DETAILED PATIENT REPORT ===\n`;
     text += `Generated: ${new Date().toLocaleString()}\n`;
     text += `Total Records: ${detailedData.length}\n`;
@@ -524,6 +589,24 @@ export function PatientHistory() {
       ]
     );
 
+    // Also add vitals
+    await runStmt(
+      `INSERT INTO patient_vitals (patientId, date, bp, heartRate, temp, respRate, oxygenSat, weight, bmi, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        pId,
+        nowStr,
+        `${newRecord.bloodPressureSystolic || 120}/${newRecord.bloodPressureDiastolic || 80}`,
+        newRecord.heartRate || 75,
+        newRecord.temperature || 36.6,
+        16,
+        98,
+        70,
+        22,
+        newRecord.condition || 'General Checkup'
+      ]
+    );
+
     setShowAddModal(false);
     setNewRecord({
       patientName: '',
@@ -562,6 +645,21 @@ export function PatientHistory() {
           editRecord.status === 'active' ? 'Inpatient' : 'Outpatient',
           editRecord.bedNumber || selectedRecord.bedNumber || 'N/A',
           new Date().toISOString(),
+          selectedRecord.patientId
+        ]
+      );
+
+      // Also update vitals if present
+      await runStmt(
+        `UPDATE patient_vitals 
+         SET heartRate = ?, 
+             temp = ?, 
+             notes = ?
+         WHERE patientId = ?`,
+        [
+          editRecord.heartRate || selectedRecord.heartRate,
+          editRecord.temperature || selectedRecord.temperature,
+          editRecord.condition || selectedRecord.condition,
           selectedRecord.patientId
         ]
       );
@@ -1101,7 +1199,6 @@ export function PatientHistory() {
 
       {/* Add Emergency Case Modal */}
       {showAddModal && (
-        // ... (keep existing add modal code)
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
           <div className="bg-slate-900 rounded-xl border border-slate-700 max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between p-4 border-b border-slate-800 sticky top-0 bg-slate-900">

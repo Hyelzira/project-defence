@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { ThemeProvider } from './context/ThemeContext';
 import { DbProvider } from './context/DbContext';
@@ -18,6 +18,20 @@ import Triage from './views/Triage';
 import { Login } from './components/Login';
 import AdminDashboard from './components/AdminDashboard';
 
+// Component to conditionally render Navbar - HIDES on login page
+function AppLayout({ children, isAuthenticated }: { children: React.ReactNode; isAuthenticated: boolean }) {
+  const location = useLocation();
+  const isLoginPage = location.pathname === '/login';
+  
+  return (
+    <>
+      {/* Only show Navbar if NOT on login page */}
+      {!isLoginPage && <Navbar isAuthenticated={isAuthenticated} />}
+      {children}
+    </>
+  );
+}
+
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     const stored = localStorage.getItem('isAuthenticated');
@@ -28,7 +42,7 @@ function App() {
     localStorage.setItem('isAuthenticated', String(isAuthenticated));
   }, [isAuthenticated]);
 
-  // ✅ FIXED: Changed JSX.Element to React.ReactNode to clear the TypeScript error
+  // Protected Route wrapper - redirects to login if not authenticated
   function ProtectedRoute({ children }: { children: React.ReactNode }) {
     if (!isAuthenticated) {
       return <Navigate to="/login" replace />;
@@ -41,51 +55,140 @@ function App() {
       <ThemeProvider>
         <Router>
           <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
-            {/* Pass state here to toggle visibility/profile badge */}
-            <Navbar isAuthenticated={isAuthenticated} />
-
             <Routes>
-            <Route 
-              path="/login" 
-              element={
-                isAuthenticated ? (
-                  <Navigate to="/" replace />
-                ) : (
-                  <Login onLoginSuccess={() => setIsAuthenticated(true)} />
-                )
-              } 
-            />
+              {/* LOGIN PAGE - First route, no Navbar */}
+              <Route 
+                path="/login" 
+                element={
+                  isAuthenticated ? (
+                    <Navigate to="/" replace />
+                  ) : (
+                    <Login onLoginSuccess={() => setIsAuthenticated(true)} />
+                  )
+                } 
+              />
 
-            {/* Protected Portal Routes */}
-            <Route path="/" element={<ProtectedRoute><FUGADashboard /></ProtectedRoute>} />
-            <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
-            <Route path="/history" element={<ProtectedRoute><PatientHistory /></ProtectedRoute>} />
-            <Route path="/patient/:id" element={<ProtectedRoute><PatientDetails /></ProtectedRoute>} />
-            <Route path="/triage" element={<ProtectedRoute><Triage /></ProtectedRoute>} />
-            <Route path="/appointments" element={<ProtectedRoute><Appointments /></ProtectedRoute>} />
-            <Route path="/beds" element={<ProtectedRoute><BedManagement /></ProtectedRoute>} />
-            <Route path="/pharmacy" element={<ProtectedRoute><PharmacyManagement /></ProtectedRoute>} />
-            <Route path="/prescriptions" element={<ProtectedRoute><Prescriptions /></ProtectedRoute>} />
-            <Route path="/staff" element={<ProtectedRoute><StaffDirectory /></ProtectedRoute>} />
-            <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
-            {/* Global Fallback 404 */}
-            <Route
-              path="*"
-              element={
-                <div className="min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 flex items-center justify-center font-sans transition-colors duration-300">
-                  <div className="text-center bg-white dark:bg-slate-900 p-8 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm max-w-sm mx-4">
-                    <h1 className="text-5xl font-extrabold text-blue-900 dark:text-blue-400">404</h1>
-                    <h2 className="text-lg font-bold text-slate-800 dark:text-slate-200 mt-3">Page Not Found</h2>
-                    <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-                      The requested panel directory does not exist or has been restricted.
-                    </p>
-                    <Link to="/" className="mt-5 inline-block bg-blue-900 dark:bg-blue-700 hover:bg-blue-800 dark:hover:bg-blue-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors shadow-sm">
-                      Return to Dashboard
-                    </Link>
-                  </div>
-                </div>
-              }
-            />
+              {/* DASHBOARD - Protected route with Navbar */}
+              <Route path="/" element={
+                <ProtectedRoute>
+                  <AppLayout isAuthenticated={isAuthenticated}>
+                    <FUGADashboard />
+                  </AppLayout>
+                </ProtectedRoute>
+              } />
+              
+              {/* SETTINGS */}
+              <Route path="/settings" element={
+                <ProtectedRoute>
+                  <AppLayout isAuthenticated={isAuthenticated}>
+                    <Settings />
+                  </AppLayout>
+                </ProtectedRoute>
+              } />
+              
+              {/* PATIENT HISTORY */}
+              <Route path="/history" element={
+                <ProtectedRoute>
+                  <AppLayout isAuthenticated={isAuthenticated}>
+                    <PatientHistory />
+                  </AppLayout>
+                </ProtectedRoute>
+              } />
+              
+              {/* PATIENT DETAILS */}
+              <Route path="/patient/:id" element={
+                <ProtectedRoute>
+                  <AppLayout isAuthenticated={isAuthenticated}>
+                    <PatientDetails />
+                  </AppLayout>
+                </ProtectedRoute>
+              } />
+              
+              {/* TRIAGE */}
+              <Route path="/triage" element={
+                <ProtectedRoute>
+                  <AppLayout isAuthenticated={isAuthenticated}>
+                    <Triage />
+                  </AppLayout>
+                </ProtectedRoute>
+              } />
+              
+              {/* APPOINTMENTS */}
+              <Route path="/appointments" element={
+                <ProtectedRoute>
+                  <AppLayout isAuthenticated={isAuthenticated}>
+                    <Appointments />
+                  </AppLayout>
+                </ProtectedRoute>
+              } />
+              
+              {/* BED MANAGEMENT */}
+              <Route path="/beds" element={
+                <ProtectedRoute>
+                  <AppLayout isAuthenticated={isAuthenticated}>
+                    <BedManagement />
+                  </AppLayout>
+                </ProtectedRoute>
+              } />
+              
+              {/* PHARMACY */}
+              <Route path="/pharmacy" element={
+                <ProtectedRoute>
+                  <AppLayout isAuthenticated={isAuthenticated}>
+                    <PharmacyManagement />
+                  </AppLayout>
+                </ProtectedRoute>
+              } />
+              
+              {/* PRESCRIPTIONS */}
+              <Route path="/prescriptions" element={
+                <ProtectedRoute>
+                  <AppLayout isAuthenticated={isAuthenticated}>
+                    <Prescriptions />
+                  </AppLayout>
+                </ProtectedRoute>
+              } />
+              
+              {/* STAFF DIRECTORY */}
+              <Route path="/staff" element={
+                <ProtectedRoute>
+                  <AppLayout isAuthenticated={isAuthenticated}>
+                    <StaffDirectory />
+                  </AppLayout>
+                </ProtectedRoute>
+              } />
+              
+              {/* ADMIN DASHBOARD */}
+              <Route path="/admin" element={
+                <ProtectedRoute>
+                  <AppLayout isAuthenticated={isAuthenticated}>
+                    <AdminDashboard />
+                  </AppLayout>
+                </ProtectedRoute>
+              } />
+              
+              {/* 404 FALLBACK - Redirect to login or home */}
+              <Route
+                path="*"
+                element={
+                  isAuthenticated ? (
+                    <div className="min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 flex items-center justify-center font-sans transition-colors duration-300">
+                      <div className="text-center bg-white dark:bg-slate-900 p-8 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm max-w-sm mx-4">
+                        <h1 className="text-5xl font-extrabold text-blue-900 dark:text-blue-400">404</h1>
+                        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-200 mt-3">Page Not Found</h2>
+                        <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                          The requested panel directory does not exist or has been restricted.
+                        </p>
+                        <Link to="/" className="mt-5 inline-block bg-blue-900 dark:bg-blue-700 hover:bg-blue-800 dark:hover:bg-blue-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors shadow-sm">
+                          Return to Dashboard
+                        </Link>
+                      </div>
+                    </div>
+                  ) : (
+                    <Navigate to="/login" replace />
+                  )
+                }
+              />
             </Routes>
           </div>
         </Router>

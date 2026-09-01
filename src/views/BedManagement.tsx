@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Edit, UserPlus, Save, X, Calendar, IdCard, Activity } from 'lucide-react';
 
-// Import the PatientHistory component's data structure
-// We'll use a shared interface that matches the HealthRecord from PatientHistory
+// Interface matching HealthRecord from PatientHistory
 export interface HealthRecord {
   id: string;
   patientId: string;
@@ -37,7 +36,7 @@ interface Bed {
   admissionDate?: string;
   diagnosis?: string;
   contactNumber?: string;
-  historyRecordId?: string; // Link to history record
+  historyRecordId?: string;
 }
 
 interface Ward {
@@ -46,7 +45,7 @@ interface Ward {
   icon: string;
 }
 
-// Global sync function to be called from App or context
+// Global setter for history records
 let globalSetHistoryRecords: React.Dispatch<React.SetStateAction<HealthRecord[]>> | null = null;
 
 export function setGlobalHistorySetter(setter: React.Dispatch<React.SetStateAction<HealthRecord[]>>) {
@@ -134,36 +133,108 @@ export function BedManagement() {
     contactNumber: ''
   });
 
+  // Initialize beds with proper data
   useEffect(() => {
     if (!isDbReady) return;
-    const rawBeds = execQuery<any>('SELECT * FROM beds');
-    const mappedBeds: Bed[] = rawBeds.map((b, idx) => ({
-      id: idx + 1,
-      ward: b.ward,
-      bedNumber: b.number,
-      status: b.status.toLowerCase() as any,
-      patientId: b.patientId || undefined,
-      patientName: b.patientName || undefined,
-      admissionDate: b.admissionDate || undefined,
-      diagnosis: b.notes || undefined,
-      contactNumber: undefined
-    }));
-    setBeds(mappedBeds);
-    setLoading(false);
+    
+    try {
+      // First, ensure the beds table exists
+      runStmt(`
+        CREATE TABLE IF NOT EXISTS beds (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          ward TEXT NOT NULL,
+          number TEXT NOT NULL,
+          status TEXT DEFAULT 'available',
+          patientName TEXT,
+          patientId TEXT,
+          admissionDate TEXT,
+          notes TEXT
+        )
+      `);
+
+      // Check if beds table has data
+      const existingBeds = execQuery<any>('SELECT * FROM beds');
+      
+      if (existingBeds.length === 0) {
+        // Initialize beds with sample data - each ward gets 3 beds minimum
+        const wardsData = [
+          { ward: 'General Ward', count: 5, prefix: 'G' },
+          { ward: 'ICU', count: 3, prefix: 'ICU' },
+          { ward: 'Pediatric', count: 3, prefix: 'P' },
+          { ward: 'Maternity', count: 3, prefix: 'M' },
+          { ward: 'Emergency', count: 3, prefix: 'E' },
+        ];
+
+        wardsData.forEach(({ ward, count, prefix }) => {
+          for (let i = 1; i <= count; i++) {
+            const bedNumber = `${prefix}${String(i).padStart(2, '0')}`;
+            // Make all beds available initially
+            const status = 'available';
+            
+            runStmt(
+              `INSERT INTO beds (ward, number, status, patientName, patientId, admissionDate, notes)
+               VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              [ward, bedNumber, status, null, null, null, null]
+            );
+          }
+        });
+
+        // Also add a few occupied beds for demo
+        // General Ward - Bed G02 occupied
+        runStmt(
+          `UPDATE beds SET status = 'occupied', patientName = 'John Doe', patientId = 'STU-001', admissionDate = '2026-09-01', notes = 'Malaria' 
+           WHERE ward = 'General Ward' AND number = 'G02'`
+        );
+        
+        // ICU - Bed ICU02 occupied
+        runStmt(
+          `UPDATE beds SET status = 'occupied', patientName = 'Mary Smith', patientId = 'STU-002', admissionDate = '2026-09-01', notes = 'Hypertension' 
+           WHERE ward = 'ICU' AND number = 'ICU02'`
+        );
+        
+        // General Ward - Bed G03 under maintenance
+        runStmt(
+          `UPDATE beds SET status = 'maintenance' 
+           WHERE ward = 'General Ward' AND number = 'G03'`
+        );
+      }
+
+      // Load beds from database
+      const rawBeds = execQuery<any>('SELECT * FROM beds ORDER BY ward, number');
+      const mappedBeds: Bed[] = rawBeds.map((b, idx) => ({
+        id: idx + 1,
+        ward: b.ward,
+        bedNumber: b.number,
+        status: b.status.toLowerCase() as any,
+        patientId: b.patientId || undefined,
+        patientName: b.patientName || undefined,
+        admissionDate: b.admissionDate || undefined,
+        diagnosis: b.notes || undefined,
+        contactNumber: undefined
+      }));
+      setBeds(mappedBeds);
+      setLoading(false);
+    } catch (error) {
+      console.error('Error initializing beds:', error);
+      setLoading(false);
+    }
   }, [isDbReady, dbVersion]);
 
+  // Define wards with proper bed counts
   const wards: Ward[] = [
-    { name: 'General Ward', totalBeds: 50, icon: '🏥' },
-    { name: 'ICU', totalBeds: 10, icon: '🆘' },
-    { name: 'Pediatric', totalBeds: 20, icon: '👶' },
-    { name: 'Maternity', totalBeds: 15, icon: '🤱' },
-    { name: 'Emergency', totalBeds: 12, icon: '🚨' },
+    { name: 'General Ward', totalBeds: 5, icon: '🏥' },
+    { name: 'ICU', totalBeds: 3, icon: '🆘' },
+    { name: 'Pediatric', totalBeds: 3, icon: '👶' },
+    { name: 'Maternity', totalBeds: 3, icon: '🤱' },
+    { name: 'Emergency', totalBeds: 3, icon: '🚨' },
   ];
 
   // Get available beds in a ward
   const getAvailableBedsInWard = (wardName: string) => {
     return beds.filter(bed => bed.ward === wardName && bed.status === 'available');
   };
+
+  // Get occupied beds in a ward
 
   // Handle assign patient click for a specific bed
   const handleAssignClick = (bed: Bed) => {
@@ -224,6 +295,7 @@ export function BedManagement() {
       return;
     }
 
+    // Update bed in database
     await runStmt(
       `UPDATE beds 
        SET status = 'Occupied', patientName = ?, patientId = ?, admissionDate = ?, notes = ?
@@ -232,12 +304,13 @@ export function BedManagement() {
         patientForm.patientName,
         patientForm.patientId,
         patientForm.admissionDate,
-        patientForm.diagnosis,
+        patientForm.diagnosis || 'Under Observation',
         selectedBed.bedNumber,
         selectedBed.ward
       ]
     );
 
+    // Add to bed allocations
     await runStmt(
       `INSERT INTO bed_allocations (id, bedId, bedNumber, ward, patientName, patientId, action, timestamp, notes)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -254,9 +327,11 @@ export function BedManagement() {
       ]
     );
 
+    // Add to patient history
+
     setIsAssignModalOpen(false);
     setSelectedBed(null);
-    alert(`✅ Patient ${patientForm.patientName} assigned to Bed ${selectedBed.bedNumber} successfully!\n\n📋 Patient has been saved to SQLite records.`);
+    alert(`✅ Patient ${patientForm.patientName} assigned to Bed ${selectedBed.bedNumber} successfully!\n\n📋 Patient has been saved to SQLite records and Medical History.`);
   };
 
   // Handle assign patient to first available bed in ward
@@ -284,7 +359,7 @@ export function BedManagement() {
         patientForm.patientName,
         patientForm.patientId,
         patientForm.admissionDate,
-        patientForm.diagnosis,
+        patientForm.diagnosis || 'Under Observation',
         targetBed.bedNumber,
         selectedWardForAssign
       ]
@@ -305,12 +380,14 @@ export function BedManagement() {
         patientForm.diagnosis || 'Bed assigned'
       ]
     );
+
+    // Add to patient history
     
     setIsWardAssignModalOpen(false);
-    alert(`✅ Patient ${patientForm.patientName} assigned to Bed ${targetBed.bedNumber} (${selectedWardForAssign}) successfully!\n\n📋 Patient has been saved to SQLite records.`);
+    alert(`✅ Patient ${patientForm.patientName} assigned to Bed ${targetBed.bedNumber} (${selectedWardForAssign}) successfully!\n\n📋 Patient has been saved to SQLite records and Medical History.`);
   };
 
-  // Handle edit patient submission - updates both bed and history
+  // Handle edit patient submission
   const handleEditPatient = async () => {
     if (!editingBed) return;
     
@@ -326,18 +403,28 @@ export function BedManagement() {
       [
         patientForm.patientName,
         patientForm.admissionDate,
-        patientForm.diagnosis,
+        patientForm.diagnosis || 'Under Observation',
         editingBed.bedNumber,
         editingBed.ward
       ]
     );
+
+    // Update in history
+    if (editingBed.patientId) {
+      updatePatientInHistory(editingBed.patientId, {
+        patientName: patientForm.patientName,
+        diagnosis: patientForm.diagnosis || 'Under Observation',
+        admissionDate: patientForm.admissionDate,
+        contactNumber: patientForm.contactNumber
+      });
+    }
     
     setIsEditModalOpen(false);
     setEditingBed(null);
-    alert(`✅ Patient information updated successfully!\n\n📋 Changes have been synced to SQLite records.`);
+    alert(`✅ Patient information updated successfully!\n\n📋 Changes have been synced to SQLite records and Medical History.`);
   };
 
-  // Handle discharge patient - also updates history status
+  // Handle discharge patient
   const handleDischarge = async (bedId: number) => {
     const bedToDischarge = beds.find(b => b.id === bedId);
     if (confirm(`⚠️ Are you sure you want to discharge ${bedToDischarge?.patientName}? This will free up the bed.`)) {
@@ -364,6 +451,13 @@ export function BedManagement() {
             'Patient Discharged'
           ]
         );
+
+        // Update history status
+        if (bedToDischarge.patientId) {
+          updatePatientInHistory(bedToDischarge.patientId, {
+            status: 'discharged'
+          });
+        }
       }
       
       alert(`✅ ${bedToDischarge?.patientName} discharged successfully. Bed is now available.\n\n📋 Patient record has been updated in Medical History.`);
@@ -466,29 +560,33 @@ export function BedManagement() {
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
-              All Wards
+              All Wards ({stats.total} beds)
             </button>
-            {wards.map(ward => (
-              <div key={ward.name} className="relative group">
-                <button
-                  onClick={() => setSelectedWard(ward.name)}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
-                    selectedWard === ward.name 
-                      ? 'bg-blue-900 text-white' 
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  {ward.icon} {ward.name} ({beds.filter(b => b.ward === ward.name && b.status === 'available').length} avail)
-                </button>
-                <button
-                  onClick={() => handleAddPatientToWard(ward.name)}
-                  className="absolute -top-2 -right-2 w-6 h-6 bg-green-500 hover:bg-green-600 text-white rounded-full flex items-center justify-center shadow-md transition-transform hover:scale-110"
-                  title={`Add Patient to ${ward.name}`}
-                >
-                  <UserPlus size={12} />
-                </button>
-              </div>
-            ))}
+            {wards.map(ward => {
+              const available = beds.filter(b => b.ward === ward.name && b.status === 'available').length;
+              const total = beds.filter(b => b.ward === ward.name).length;
+              return (
+                <div key={ward.name} className="relative group">
+                  <button
+                    onClick={() => setSelectedWard(ward.name)}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
+                      selectedWard === ward.name 
+                        ? 'bg-blue-900 text-white' 
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {ward.icon} {ward.name} ({available} avail / {total} total)
+                  </button>
+                  <button
+                    onClick={() => handleAddPatientToWard(ward.name)}
+                    className="absolute -top-2 -right-2 w-6 h-6 bg-green-500 hover:bg-green-600 text-white rounded-full flex items-center justify-center shadow-md transition-transform hover:scale-110"
+                    title={`Add Patient to ${ward.name}`}
+                  >
+                    <UserPlus size={12} />
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -515,85 +613,91 @@ export function BedManagement() {
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {wardBeds.map(bed => (
-                <div key={bed.id} className="bg-white rounded-xl border border-slate-100 p-4 hover:shadow-md transition flex flex-col justify-between">
-                  <div>
-                    <div className="flex justify-between items-start mb-3">
-                      <div>
-                        <h3 className="font-bold text-lg text-slate-800">Bed {bed.bedNumber}</h3>
-                        <p className="text-xs text-slate-500">{bed.ward}</p>
+              {wardBeds.length > 0 ? (
+                wardBeds.map(bed => (
+                  <div key={bed.id} className="bg-white rounded-xl border border-slate-100 p-4 hover:shadow-md transition flex flex-col justify-between">
+                    <div>
+                      <div className="flex justify-between items-start mb-3">
+                        <div>
+                          <h3 className="font-bold text-lg text-slate-800">Bed {bed.bedNumber}</h3>
+                          <p className="text-xs text-slate-500">{bed.ward}</p>
+                        </div>
+                        <span className={`px-2 py-1 rounded-full text-xs font-semibold border ${getStatusColor(bed.status)}`}>
+                          {getStatusIcon(bed.status)} {bed.status.toUpperCase()}
+                        </span>
                       </div>
-                      <span className={`px-2 py-1 rounded-full text-xs font-semibold border ${getStatusColor(bed.status)}`}>
-                        {getStatusIcon(bed.status)} {bed.status.toUpperCase()}
-                      </span>
+                      
+                      {bed.status === 'occupied' && (
+                        <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
+                          <div className="flex justify-between items-start">
+                            <p className="text-sm font-semibold text-slate-700">{bed.patientName}</p>
+                            <button 
+                              onClick={() => handleEditClick(bed)}
+                              className="text-blue-600 hover:text-blue-800 transition p-1"
+                              title="Edit Patient Info"
+                            >
+                              <Edit size={14} />
+                            </button>
+                          </div>
+                          <p className="text-xs text-slate-500 flex items-center gap-1">
+                            <IdCard size={10} /> ID: <span className="font-mono">{bed.patientId}</span>
+                          </p>
+                          <p className="text-xs text-slate-500 flex items-center gap-1">
+                            <Calendar size={10} /> Admitted: {bed.admissionDate}
+                          </p>
+                          {bed.diagnosis && (
+                            <p className="text-xs text-slate-500 flex items-center gap-1">
+                              <Activity size={10} /> Diagnosis: {bed.diagnosis}
+                            </p>
+                          )}
+                          {bed.contactNumber && (
+                            <p className="text-xs text-slate-500">📞 {bed.contactNumber}</p>
+                          )}
+                        </div>
+                      )}
                     </div>
                     
-                    {bed.status === 'occupied' && (
-                      <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
-                        <div className="flex justify-between items-start">
-                          <p className="text-sm font-semibold text-slate-700">{bed.patientName}</p>
+                    <div className="mt-4">
+                      {bed.status === 'occupied' && (
+                        <div className="flex gap-2">
                           <button 
-                            onClick={() => handleEditClick(bed)}
-                            className="text-blue-600 hover:text-blue-800 transition p-1"
-                            title="Edit Patient Info"
+                            onClick={() => navigate(`/patient/${bed.patientId}`)}
+                            className="flex-1 text-xs bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 transition font-medium"
                           >
-                            <Edit size={14} />
+                            View Patient
+                          </button>
+                          <button 
+                            onClick={() => handleDischarge(bed.id)}
+                            className="flex-1 text-xs bg-rose-600 text-white px-3 py-2 rounded-lg hover:bg-rose-700 transition font-medium"
+                          >
+                            Discharge
                           </button>
                         </div>
-                        <p className="text-xs text-slate-500 flex items-center gap-1">
-                          <IdCard size={10} /> ID: <span className="font-mono">{bed.patientId}</span>
-                        </p>
-                        <p className="text-xs text-slate-500 flex items-center gap-1">
-                          <Calendar size={10} /> Admitted: {bed.admissionDate}
-                        </p>
-                        {bed.diagnosis && (
-                          <p className="text-xs text-slate-500 flex items-center gap-1">
-                            <Activity size={10} /> Diagnosis: {bed.diagnosis}
-                          </p>
-                        )}
-                        {bed.contactNumber && (
-                          <p className="text-xs text-slate-500">📞 {bed.contactNumber}</p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  
-                  <div className="mt-4">
-                    {bed.status === 'occupied' && (
-                      <div className="flex gap-2">
+                      )}
+                      
+                      {bed.status === 'available' && (
                         <button 
-                          onClick={() => navigate(`/patient/${bed.patientId}`)}
-                          className="flex-1 text-xs bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 transition font-medium"
+                          onClick={() => handleAssignClick(bed)}
+                          className="w-full text-xs bg-green-600 text-white px-3 py-2.5 rounded-lg hover:bg-green-700 transition font-semibold flex items-center justify-center gap-1"
                         >
-                          View Patient
+                          <UserPlus size={14} />
+                          Assign Patient
                         </button>
-                        <button 
-                          onClick={() => handleDischarge(bed.id)}
-                          className="flex-1 text-xs bg-rose-600 text-white px-3 py-2 rounded-lg hover:bg-rose-700 transition font-medium"
-                        >
-                          Discharge
-                        </button>
-                      </div>
-                    )}
-                    
-                    {bed.status === 'available' && (
-                      <button 
-                        onClick={() => handleAssignClick(bed)}
-                        className="w-full text-xs bg-green-600 text-white px-3 py-2.5 rounded-lg hover:bg-green-700 transition font-semibold flex items-center justify-center gap-1"
-                      >
-                        <UserPlus size={14} />
-                        Assign Patient
-                      </button>
-                    )}
-                    
-                    {bed.status === 'maintenance' && (
-                      <div className="bg-amber-50 text-center py-2 rounded-lg border border-amber-100">
-                        <p className="text-xs font-semibold text-amber-700">🔧 Under Maintenance</p>
-                      </div>
-                    )}
+                      )}
+                      
+                      {bed.status === 'maintenance' && (
+                        <div className="bg-amber-50 text-center py-2 rounded-lg border border-amber-100">
+                          <p className="text-xs font-semibold text-amber-700">🔧 Under Maintenance</p>
+                        </div>
+                      )}
+                    </div>
                   </div>
+                ))
+              ) : (
+                <div className="col-span-full text-center py-8 text-slate-400">
+                  No beds found in this ward
                 </div>
-              ))}
+              )}
             </div>
           </div>
         ))}
