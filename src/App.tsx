@@ -18,14 +18,12 @@ import Triage from './views/Triage';
 import { Login } from './components/Login';
 import AdminDashboard from './components/AdminDashboard';
 
-// Component to conditionally render Navbar - HIDES on login page
 function AppLayout({ children, isAuthenticated }: { children: React.ReactNode; isAuthenticated: boolean }) {
   const location = useLocation();
-  const isLoginPage = location.pathname === '/login';
-  
+  const isLoginPage = location.pathname === '/' || location.pathname === '/login';
+
   return (
     <>
-      {/* Only show Navbar if NOT on login page */}
       {!isLoginPage && <Navbar isAuthenticated={isAuthenticated} />}
       {children}
     </>
@@ -33,19 +31,17 @@ function AppLayout({ children, isAuthenticated }: { children: React.ReactNode; i
 }
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    const stored = localStorage.getItem('isAuthenticated');
-    return stored === 'true';
-  });
+  // ALWAYS start logged out on a fresh page load
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
 
+  // Sync auth state to localStorage
   useEffect(() => {
     localStorage.setItem('isAuthenticated', String(isAuthenticated));
   }, [isAuthenticated]);
 
-  // Protected Route wrapper - redirects to login if not authenticated
   function ProtectedRoute({ children }: { children: React.ReactNode }) {
     if (!isAuthenticated) {
-      return <Navigate to="/login" replace />;
+      return <Navigate to="/" replace />;
     }
     return <>{children}</>;
   }
@@ -56,27 +52,39 @@ function App() {
         <Router>
           <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
             <Routes>
-              {/* LOGIN PAGE - First route, no Navbar */}
-              <Route 
-                path="/login" 
+              {/* ROOT ROUTE - Shows Login if not authenticated, otherwise sends to Dashboard */}
+              <Route
+                path="/"
                 element={
                   isAuthenticated ? (
-                    <Navigate to="/" replace />
+                    <Navigate to="/dashboard" replace />
                   ) : (
                     <Login onLoginSuccess={() => setIsAuthenticated(true)} />
                   )
-                } 
+                }
               />
 
-              {/* DASHBOARD - Protected route with Navbar */}
-              <Route path="/" element={
+              {/* Alias for /login */}
+              <Route
+                path="/login"
+                element={
+                  isAuthenticated ? (
+                    <Navigate to="/dashboard" replace />
+                  ) : (
+                    <Login onLoginSuccess={() => setIsAuthenticated(true)} />
+                  )
+                }
+              />
+
+              {/* DASHBOARD */}
+              <Route path="/dashboard" element={
                 <ProtectedRoute>
                   <AppLayout isAuthenticated={isAuthenticated}>
                     <FUGADashboard />
                   </AppLayout>
                 </ProtectedRoute>
               } />
-              
+
               {/* SETTINGS */}
               <Route path="/settings" element={
                 <ProtectedRoute>
@@ -85,7 +93,7 @@ function App() {
                   </AppLayout>
                 </ProtectedRoute>
               } />
-              
+
               {/* PATIENT HISTORY */}
               <Route path="/history" element={
                 <ProtectedRoute>
@@ -94,7 +102,7 @@ function App() {
                   </AppLayout>
                 </ProtectedRoute>
               } />
-              
+
               {/* PATIENT DETAILS */}
               <Route path="/patient/:id" element={
                 <ProtectedRoute>
@@ -103,7 +111,7 @@ function App() {
                   </AppLayout>
                 </ProtectedRoute>
               } />
-              
+
               {/* TRIAGE */}
               <Route path="/triage" element={
                 <ProtectedRoute>
@@ -112,7 +120,7 @@ function App() {
                   </AppLayout>
                 </ProtectedRoute>
               } />
-              
+
               {/* APPOINTMENTS */}
               <Route path="/appointments" element={
                 <ProtectedRoute>
@@ -121,7 +129,7 @@ function App() {
                   </AppLayout>
                 </ProtectedRoute>
               } />
-              
+
               {/* BED MANAGEMENT */}
               <Route path="/beds" element={
                 <ProtectedRoute>
@@ -130,7 +138,7 @@ function App() {
                   </AppLayout>
                 </ProtectedRoute>
               } />
-              
+
               {/* PHARMACY */}
               <Route path="/pharmacy" element={
                 <ProtectedRoute>
@@ -139,7 +147,7 @@ function App() {
                   </AppLayout>
                 </ProtectedRoute>
               } />
-              
+
               {/* PRESCRIPTIONS */}
               <Route path="/prescriptions" element={
                 <ProtectedRoute>
@@ -148,7 +156,7 @@ function App() {
                   </AppLayout>
                 </ProtectedRoute>
               } />
-              
+
               {/* STAFF DIRECTORY */}
               <Route path="/staff" element={
                 <ProtectedRoute>
@@ -157,7 +165,7 @@ function App() {
                   </AppLayout>
                 </ProtectedRoute>
               } />
-              
+
               {/* ADMIN DASHBOARD */}
               <Route path="/admin" element={
                 <ProtectedRoute>
@@ -166,8 +174,8 @@ function App() {
                   </AppLayout>
                 </ProtectedRoute>
               } />
-              
-              {/* 404 FALLBACK - Redirect to login or home */}
+
+              {/* 404 FALLBACK */}
               <Route
                 path="*"
                 element={
@@ -179,13 +187,13 @@ function App() {
                         <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
                           The requested panel directory does not exist or has been restricted.
                         </p>
-                        <Link to="/" className="mt-5 inline-block bg-blue-900 dark:bg-blue-700 hover:bg-blue-800 dark:hover:bg-blue-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors shadow-sm">
+                        <Link to="/dashboard" className="mt-5 inline-block bg-blue-900 dark:bg-blue-700 hover:bg-blue-800 dark:hover:bg-blue-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors shadow-sm">
                           Return to Dashboard
                         </Link>
                       </div>
                     </div>
                   ) : (
-                    <Navigate to="/login" replace />
+                    <Navigate to="/" replace />
                   )
                 }
               />

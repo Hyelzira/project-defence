@@ -17,13 +17,13 @@ export function Login({ onLoginSuccess }: LoginProps) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [staffId, setStaffId] = useState('');
-  
+
   // UI States
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
-  
+
   const navigate = useNavigate();
 
   // Clear any stale authentication state when on login page
@@ -50,7 +50,7 @@ export function Login({ onLoginSuccess }: LoginProps) {
       // Check Admin Password First
       if (password === ADMIN_PASSWORD) {
         console.log('✅ Admin authenticated successfully');
-        onLoginSuccess(); 
+        onLoginSuccess();
         navigate('/admin');
         setIsLoading(false);
         return;
@@ -69,8 +69,8 @@ export function Login({ onLoginSuccess }: LoginProps) {
       }
 
       console.log('Successfully Authenticated Staff:', { email });
-      onLoginSuccess(); 
-      navigate('/'); 
+      onLoginSuccess();
+      navigate('/dashboard'); // ← CHANGED from '/'
     } catch (err: any) {
       setError(err.message || 'Authentication failed. Please check your inputs.');
     } finally {
@@ -116,11 +116,11 @@ export function Login({ onLoginSuccess }: LoginProps) {
       );
 
       setSuccessMessage('Staff Account Provisioned Successfully! You can now log in.');
-      
+
       // Auto-login after registration
       setTimeout(() => {
         onLoginSuccess();
-        navigate('/');
+        navigate('/dashboard'); // ← CHANGED from '/'
       }, 1500);
 
     } catch (err: any) {
@@ -134,9 +134,9 @@ export function Login({ onLoginSuccess }: LoginProps) {
     <div className="min-h-screen bg-slate-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <div className="flex justify-center mb-4">
-          <img 
-            src={universityLogo} 
-            alt="Federal University Gashua Logo" 
+          <img
+            src={universityLogo}
+            alt="Federal University Gashua Logo"
             className="h-16 w-auto object-contain"
             onError={(e) => {
               const target = e.target as HTMLImageElement;
@@ -158,7 +158,7 @@ export function Login({ onLoginSuccess }: LoginProps) {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-slate-900 border border-slate-800/80 py-8 px-4 shadow-xl rounded-xl sm:px-10">
-          
+
           {error && (
             <div className="mb-5 bg-rose-950/40 border border-rose-800/50 rounded-lg p-3 text-xs flex items-start gap-2 text-rose-400">
               <span className="text-sm mt-0.5">⚠️</span>
